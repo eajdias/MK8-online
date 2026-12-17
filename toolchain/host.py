@@ -857,7 +857,7 @@ def build_host(source, output, workers=None, game_library=None):
         directives = ''.join(' -export:'+name.replace(' DATA', ',data') for name in exported)
         export_source.write_text('__asm__(".section .drectve\\n.ascii \\"'+directives+'\\"\\n.text\\n");\n', encoding='utf-8')
     malloc_sites = os.environ.get('MK8_MALLOC_SITES') == '1'
-    common = [*TARGET_FLAGS, '-O2', '-fno-strict-aliasing', '-D_FILE_OFFSET_BITS=64',
+    common = [*TARGET_FLAGS, '-O3', '-fno-strict-aliasing', '-D_FILE_OFFSET_BITS=64',
               *(['-D_POSIX_THREAD_SAFE_FUNCTIONS', '-D_CRT_RAND_S', '-DWIN32_LEAN_AND_MEAN', '-DNOMINMAX', '-DMK8_DUALSENSE_USB']
                 if WINDOWS else ['-Wno-format', '-pthread', '-DGAMELIB_ID="'+GAME_ABI_ID+'"', *linux_pkg_config('--cflags')]),
               '-DGAME_ID="mk8d"',
