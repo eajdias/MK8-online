@@ -401,6 +401,8 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     prepare_texture_lifetime(runtime)
     from gpu_sync import prepare as prepare_gpu_sync
     prepare_gpu_sync(runtime)
+    from skip_empty import prepare as prepare_skip_empty
+    prepare_skip_empty(runtime)
     from lan import prepare as prepare_lan
     prepare_lan(runtime)
     from udp_icmp_reset import prepare as prepare_udp_icmp_reset
