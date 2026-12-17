@@ -34,6 +34,8 @@ HOLD=$(./local/python/bin/python -c "print(','.join(f'{s}:A:119' for s in range(
 | + `MK8_GMEM_MB=2048` | 49.0 | 82% | 39 |
 | + `MK8_ASYNC_AHEAD=8` | 59.4 | 99% | 49 |
 | + `MK8_SUBMIT_THREAD=0` | 59.4 | 99% | 49 |
+| host `-O3 -flto` | 59.2 | 99% | 49 |
+| host `-O3` + PGO (`-fprofile-use`) | 59.1 | 99% | 49 |
 | `MK8_SKIP_EMPTY=1` (on the `-O2` host) | 56.1 | 93% | 38 |
 | `MK8_PAR_EXEC=4` + `MK8_PX_RUN=1` | crash (device lost) | - | - |
 
@@ -58,6 +60,11 @@ HOLD=$(./local/python/bin/python -c "print(','.join(f'{s}:A:119' for s in range(
   Keep the 1024 MB default.
 - **`MK8_ASYNC_AHEAD=8`**: 59.4 FPS / 99%, identical to 4. Keep 4 (less input latency for the same result).
 - **`MK8_SUBMIT_THREAD=0`**: 59.4 FPS / 99%, identical to the default submit thread. Keep the default (on).
+- **Host `-flto`**: 59.2 FPS / 99%, 1% low 49; the session was worse (58.9, 0.1% low 10, 47 frames
+  over 33 ms vs 30-33). No gain, revert to plain `-O3`.
+- **Host PGO** (`-fprofile-generate` session, `llvm-profdata merge`, `-fprofile-use`): 59.1 FPS / 99%,
+  1% low 49, session 59.0 / 98% with a worse tail (0.1% low 9, 15 frames over 100 ms). The profile cost
+  does not pay off at the vblank cap; the 1.75 MB profdata would also need a policy for distribution.
 - **`MK8_PAR_EXEC=4` + `MK8_PX_RUN=1`**: `sr failed: -4` (VK_ERROR_DEVICE_LOST) at menu boot after 51 s
   (session `local/race-grand-prix-8j50m46y`). Same risk class as the parked G1 push descriptors. A conservative
   retry (K=2, `MK8_PX_GROUPS=1`) is possible but risks the GPU again.
