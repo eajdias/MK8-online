@@ -692,6 +692,14 @@ static void camera_input(unsigned seat, uint64_t *buttons, int32_t *rx, int32_t 
     if (fstat(STDERR_FILENO, &log) == 0 &&
         (S_ISREG(log.st_mode) || S_ISFIFO(log.st_mode) || S_ISSOCK(log.st_mode))) return;'''),
                             encoding='utf-8')
+    if not WINDOWS:
+        platform = runtime/'platform/linux.c'
+        text = platform.read_text(encoding='utf-8')
+        guest = '    if (p != (void *)(uintptr_t)lo) { munmap(p, hi - lo); return false; }  // (kernels before 4.17: just a hint)\n'
+        if text.count(guest) != 1:
+            raise ValueError('Guest memory reservation boundary changed')
+        # The guest window is the hot address space: 4 KiB pages there pay a TLB miss on every draw.
+        platform.write_text(text.replace(guest, guest + '    madvise(p, hi - lo, MADV_HUGEPAGE);\n'), encoding='utf-8')
     main = runtime/'main.c'
     text = main.read_text(encoding='utf-8')
     boundary = 'int main(int argc, char **argv) {'
