@@ -26,16 +26,24 @@ static uint64_t race_rules(void) {
     return rules;
 }
 
+// The number of race players, or 0 while the race scene is not loaded (menu). Parallel recording
+// (toolchain/parallel_record.py) turns itself on for split-screen 3-4P and keeps watching this until it does.
+int mk8_split_players(void) {
+    uint64_t rules = race_rules();
+    if (!rules) return 0;
+    // Same two count fields as MK8's race-rules accessor at main+0x86f154.
+    uint32_t players = LD32(rules + (LD32(rules + 8) == 4 ? 0x19c : 0x188));
+    return players <= 8 ? (int)players : 0;
+}
+
 bool mk8_split_race_full_speed(void) {
     bool normal_full_rate = mk8_split_screen_60fps_enabled();
     bool eight_players = mk8_eight_players() != 0;
     // 3-8 players: every view at 60 only with the split-screen 60 FPS setting. Off, the game keeps its 30 FPS
     // cadence (5-8 players: views 1-4 and 5-8 alternate), which holds full game speed on slower machines.
     if (!normal_full_rate) return false;
-    uint64_t rules = race_rules();
-    if (!rules) return false;
-    // Same two count fields as MK8's race-rules accessor at main+0x86f154.
-    uint32_t players = LD32(rules + (LD32(rules + 8) == 4 ? 0x19c : 0x188));
+    uint32_t players = (uint32_t)mk8_split_players();
+    if (!players) return false;
     // 5-8 players follow the same preference as 3-4: the game's own cadence (each view at 30) unless split-screen
     // 60 fps is on. Full rate for 8 views cost the Steam Machine ~45 fps and 75% game speed.
     if (eight_players && normal_full_rate && players >= 5 && players <= 8) {

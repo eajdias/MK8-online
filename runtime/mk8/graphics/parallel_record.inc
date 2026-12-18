@@ -165,15 +165,24 @@ static int mk8r_flag(const char *name) {
     const char *v = getenv(name);
     return v && *v && strcmp(v, "0") != 0;
 }
+extern int mk8_split_players(void);  // (runtime/mk8/graphics/split_screen.c)
 static bool mk8r_on(void) {
     if (mk8r_state >= 0) return mk8r_state;
     const char *v = getenv("MK8_PARALLEL_RECORD");
-    bool want = v ? strcmp(v, "0") != 0 : mk8r_flag("MK8_EIGHT_PLAYERS");
+    int players = mk8r_flag("MK8_EIGHT_PLAYERS") ? 8 : mk8_split_players();
+    bool want = v ? strcmp(v, "0") != 0 : players >= 3;
     const char *why = NULL;
     if (want && (mk8r_flag("MK8_DLSS") || mk8r_flag("MK8_DLSS_FG") || mk8r_flag("MK8_FSR4") || mk8r_flag("MK8_FSR_FG") ||
                  mk8r_flag("MK8_FSR4_CAPTURE")))
         want = false, why = " (DLSS / FSR on)";
     if (want && mk8_cr_enabled()) want = false, why = " (MK8_OCCL_GPU on)";
+    if (!want && !v) {
+        // Without an explicit value the player count decides, and it is only known once a race is loaded:
+        // keep watching it (menu, 1-2 players) instead of deciding off for the whole session.
+        static int logged = -1;
+        if (players != logged) { logged = players; LOG("[mk8] parallel command recording: off (players %d)\n", players); }
+        return false;
+    }
     if (want) {
         const char *t = getenv("MK8_RECORD_THREADS"), *s = getenv("MK8_RECORD_SEG");
         mk8r_workers = t ? atoi(t) : 3;
