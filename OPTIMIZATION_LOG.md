@@ -46,6 +46,9 @@ HOLD=$(./local/python/bin/python -c "print(','.join(f'{s}:A:119' for s in range(
   path (draw CPU 234 s vs GPU 58 s over the profiled session). +3 FPS, 1% low 38 -> 47.
 - **Host compiled at `-O3`** (`toolchain/host.py`): small but consistent gain over `-O2` in two runs
   (59.3-59.5 vs 59.1 FPS, 1% low 49 vs 47). Portable: no ISA change.
+- **THP for the guest window** (`madvise(MADV_HUGEPAGE)` after `plat_reserve_guest`): 59.5 and 59.6 FPS at
+  100% game speed, 1% low 51 in two runs (59.3-59.5 FPS, 99%, 1% low 49 before). `smaps` shows
+  `AnonHugePages` in use; the 12.8 GB window is the hot address space of the draw path.
 
 ## Rejected / no gain (do not retry without new evidence)
 
@@ -65,6 +68,24 @@ HOLD=$(./local/python/bin/python -c "print(','.join(f'{s}:A:119' for s in range(
 - **Host PGO** (`-fprofile-generate` session, `llvm-profdata merge`, `-fprofile-use`): 59.1 FPS / 99%,
   1% low 49, session 59.0 / 98% with a worse tail (0.1% low 9, 15 frames over 100 ms). The profile cost
   does not pay off at the vblank cap; the 1.75 MB profdata would also need a policy for distribution.
+- **`MK8_RECORD_THREADS=2`**: 59.3 FPS / 99%, 1% low 49 - same as the default 3 on 4 cores.
+- **`nice(10)` on the record workers and the submitter**: neutral in two runs (59.2 and 59.4 FPS, 1% low
+  49 and 47); reverted.
+- **`MK8_SHADER_WAIT_MS=2` + `MK8_SHADER_BURST_WAIT_MS=8`**: 59.3 FPS, 1% low 49, entry hitches unchanged.
+- **`LARECOMP_VK_PRESENT=fifo_relaxed`**: invalid value (`relaxed` is the accepted one); it fell back to
+  FIFO and the whole session stayed in the menu at 19.8 FPS / 33% (818 s). Discarded: the current mode
+  is mailbox and `present ahead` measured 0 ms.
+- **CPU affinity** (frame thread on CPU 0, record workers on CPUs 1-3): neutral in two runs (59.5 and
+  59.6 FPS, 1% low 51 both), the same as THP alone; reverted.
+
+## Diagnostics (2026-12-17, `MK8_GAME_WAITS=1 LARECOMP_LOG_PACE=1`, window 12000)
+
+- Race window 3600-11996: p50 16.68, p95 18.82, p99 21.76, max 36.9 ms; >17.5 ms 1405, >20 ms 216,
+  >25 ms 10, >33 ms 2.
+- SyncWait ~229 ms per 2 s window, almost all attributed to GPU waits; translation waits 0 most windows;
+  **present ahead 0 ms in every window**. With a 16.68 ms period and the GPU ~14% busy, that wait is
+  vsync pacing, not a GPU bottleneck.
+- pace busy: p50 16.68, p95 18.46, p99 21.58 - the lows are frames that overrun 16.67 ms by CPU jitter.
 - **`MK8_PAR_EXEC=4` + `MK8_PX_RUN=1`**: `sr failed: -4` (VK_ERROR_DEVICE_LOST) at menu boot after 51 s
   (session `local/race-grand-prix-8j50m46y`). Same risk class as the parked G1 push descriptors. A conservative
   retry (K=2, `MK8_PX_GROUPS=1`) is possible but risks the GPU again.
