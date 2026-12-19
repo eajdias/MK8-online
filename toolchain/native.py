@@ -45,6 +45,36 @@ def cc(compiler=DEFAULT_COMPILER, cpp=False):
     return [shutil.which('clang++') or 'clang++'] if cpp else [compiler]
 
 
+def sdl3_flags():
+    """SDL3 include and link flags for a native harness, on either host.
+
+    The tests used to pass `-I DEPS/include` and `DEPS/lib/libSDL3.dll.a`, the MinGW import library that only exists on
+    Windows. On Linux SDL3 is a system package, so pkg-config supplies the same flags.
+    """
+    if WINDOWS:
+        deps = TOOLS / 'deps/packages/ucrt64'
+        return ['-I' + str(deps / 'include'), str(deps / 'lib/libSDL3.dll.a')]
+    import shlex
+    import subprocess
+    env = dict(os.environ)
+    pkg = str(TOOLS / 'deps/linux/lib/pkgconfig')
+    if env.get('PKG_CONFIG_PATH'):
+        pkg += os.pathsep + env['PKG_CONFIG_PATH']
+    env['PKG_CONFIG_PATH'] = pkg
+    return shlex.split(subprocess.check_output(['pkg-config', '--cflags', '--libs', 'sdl3'], text=True, env=env))
+
+
+def cflags(cpp=False):
+    """The compile flags for the host target, for native harnesses that are built and run here.
+
+    The tests used to hardcode `zig cc -target x86_64-windows-gnu`, which only works on Windows where DEFAULT_COMPILER
+    is the Zig multicall binary and its `cc` subcommand selects the C driver. On Linux DEFAULT_COMPILER is clang, which
+    has no `cc` subcommand, so the same command line fails before it compiles anything. TARGET_FLAGS already carries the
+    right target for the host, and the harness C uses no platform API, so no extra include or link flags are needed.
+    """
+    return [*cc(cpp=cpp), *TARGET_FLAGS]
+
+
 def archiver(compiler=DEFAULT_COMPILER):
     """Zig is a multicall binary; the Linux build uses the system LLVM archiver."""
     return [str(Path(compiler).absolute()), 'ar'] if WINDOWS else [shutil.which('llvm-ar') or 'llvm-ar']
