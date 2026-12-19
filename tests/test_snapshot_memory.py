@@ -8,7 +8,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env, dep_include
 
 
 @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native compiler required')
@@ -61,7 +61,7 @@ int main(void) {
 '''
             c, exe = root/'snapshot.c', root/'snapshot.exe'
             c.write_text(harness, encoding='utf-8')
-            built = subprocess.run([str(DEFAULT_COMPILER),'cc','-target','x86_64-windows-gnu','-O1','-UNDEBUG',str(c),'-o',str(exe)],
+            built = subprocess.run([*cflags(), '-I'+str(dep_include()),'-O1','-UNDEBUG',str(c),'-o',str(exe)],
                 env=compiler_env(),capture_output=True,text=True)
             self.assertEqual(built.returncode,0,built.stderr)
             run = subprocess.run([str(exe)],capture_output=True,text=True,timeout=15)

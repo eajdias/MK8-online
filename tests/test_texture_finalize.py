@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, TOOLS
+from native import DEFAULT_COMPILER, TOOLS, cflags, dep_include
 
 
 def between(text, start, end):
@@ -154,7 +154,7 @@ int main(int argc, char **argv) {
                 source.write_text(prefix + types + helpers + refs + command_refs + layout + initialize + final +
                                   compare + register + behavior, encoding='utf-8')
                 exe = source.with_suffix('.exe')
-                build = subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1',
+                build = subprocess.run([*cflags(), '-I'+str(dep_include()), '-O1',
                                         '-I'+str(runtime/'nvn'), str(source), str(runtime/'nvn/tegra.c'),
                                         str(runtime/'nvn/formats.c'), '-o', str(exe)], env=env,
                                        capture_output=True, text=True)

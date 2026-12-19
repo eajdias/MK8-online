@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env
 
 HARNESS = r'''#include "bloom_mask.h"
 #include <assert.h>
@@ -75,7 +75,7 @@ class BloomMaskTests(unittest.TestCase):
             source = Path(folder)/'check.c'
             source.write_text(HARNESS, encoding='utf-8')
             exe = source.with_suffix('.exe')
-            subprocess.run([DEFAULT_COMPILER, 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-UNDEBUG',
+            subprocess.run([*cflags(), '-O1', '-UNDEBUG',
                             '-I'+str(ROOT/'runtime/mk8/graphics'), source, '-o', exe], env=compiler_env(), check=True)
             archive = os.environ.get('MK8_TEST_CASTLE_SHADER_ARCHIVE')
             subprocess.run([exe, *([archive] if archive else [])], check=True)

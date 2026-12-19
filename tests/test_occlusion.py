@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER
+from native import DEFAULT_COMPILER, cflags, dep_include
 import occlusion
 
 
@@ -263,7 +263,7 @@ int main(void) {
             command = [str(DEFAULT_COMPILER), '-O2', '-I'+str(DEPS/'include'),
                        '-UNDEBUG', str(source), '-o', str(exe)]
             if os.name == 'nt':
-                command = [str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu',
+                command = [*cflags(), '-I'+str(dep_include()),
                            '-O2', '-I'+str(DEPS/'include'), '-UNDEBUG', str(source), '-o', str(exe)]
             build = subprocess.run(command, env=env, capture_output=True, text=True)
             self.assertEqual(build.returncode, 0, build.stderr[-3000:])

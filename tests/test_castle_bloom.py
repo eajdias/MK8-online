@@ -10,7 +10,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from castle_bloom import prepare
-from native import DEFAULT_COMPILER, TOOLS, compiler_env
+from native import DEFAULT_COMPILER, TOOLS, cflags, compiler_env, dep_include, shaderc_link
 
 DEPS = TOOLS/'deps/packages/ucrt64'
 HARNESS = r'''
@@ -155,8 +155,8 @@ class CastleBloomTests(unittest.TestCase):
             src.write_text(HARNESS, encoding='utf-8')
             env = dict(compiler_env(), PATH=str(DEPS/'bin')+os.pathsep+os.environ['PATH'])
             exe = out/'check.exe'
-            subprocess.run([DEFAULT_COMPILER,'cc','-target','x86_64-windows-gnu','-O1','-UNDEBUG',
+            subprocess.run([*cflags(), '-I'+str(dep_include()),'-O1','-UNDEBUG',
                             '-I'+str(runtime/'nvn/maxwell'),'-I'+str(DEPS/'include'),src,
-                            DEPS/'lib/libshaderc_shared.dll.a','-o',exe],env=env,check=True)
+                            *shaderc_link(),'-o',exe],env=env,check=True)
             private = os.environ.get('MK8_TEST_CASTLE_SHADER_ARCHIVE')
             subprocess.run([exe, *([private] if private else [])],env=env,check=True)

@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
-from native import DEFAULT_COMPILER, TOOLS
+from native import DEFAULT_COMPILER, TOOLS, cflags
 import texture_pool
 
 
@@ -128,7 +128,7 @@ int main(void) {
                 with self.subTest(implementation=name):
                     source.write_text(fixture + implementation + behavior, encoding='utf-8')
                     exe = out/(name+'.exe')
-                    build = subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2',
+                    build = subprocess.run([*cflags(), '-O2',
                                             '-Wall', '-Wextra', '-Werror', str(source), '-o', str(exe)],
                                            env=env, capture_output=True, text=True)
                     self.assertEqual(build.returncode, 0, build.stderr[-3000:])

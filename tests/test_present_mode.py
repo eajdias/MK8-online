@@ -8,7 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env, dep_include
 import env_cache  # (reads are cached after every other patch)
 import present_mode
 
@@ -62,7 +62,7 @@ class PresentModeTests(unittest.TestCase):
             source = out/'present_mode.c'
             source.write_text(FIXTURE % helper, encoding='utf-8')
             exe = out/'present_mode.exe'
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2', str(source), '-o', str(exe)],
+            subprocess.run([*cflags(), '-I'+str(dep_include()), '-O2', str(source), '-o', str(exe)],
                            env=compiler_env(), check=True, capture_output=True)
             subprocess.run([str(exe)], check=True, timeout=30)
 

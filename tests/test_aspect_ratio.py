@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env, dep_include
 import output_aspect as aspect_ratio
 
 
@@ -279,7 +279,7 @@ class AspectRatioTests(unittest.TestCase):
         source.write_text(HARNESS.replace('HOOK', hook).replace('PRESENTERS', '\n'.join(presenters))
                          .replace('PUBLISHER', publisher), encoding='utf-8')
         cls.exe = folder/'aspect.exe'
-        result = subprocess.run([DEFAULT_COMPILER, 'cc', '-target', 'x86_64-windows-gnu', '-O2', '-UNDEBUG',
+        result = subprocess.run([*cflags(), '-I'+str(dep_include()), '-O2', '-UNDEBUG',
                                  '-DFG_NO_SDL', '-I'+str(runtime), source, runtime/'nvn/output_scale.c',
                                  runtime/'nvn/framegen.c', '-o', cls.exe], env=compiler_env(), capture_output=True)
         if result.returncode:

@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER
+from native import DEFAULT_COMPILER, cflags, dep_include
 import texture_pool
 
 
@@ -113,7 +113,7 @@ int main(int argc, char **argv) {
 ''', encoding='utf-8')
             exe = out/'pool.exe'
             env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache'))
-            build = subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2', '-I'+str(DEPS/'include'),
+            build = subprocess.run([*cflags(), '-I'+str(dep_include()), '-O2', '-I'+str(DEPS/'include'),
                                     str(source), '-o', str(exe)], env=env, capture_output=True, text=True)
             self.assertEqual(build.returncode, 0, build.stderr[-3000:])
             subprocess.run([str(exe)], check=True, timeout=30)

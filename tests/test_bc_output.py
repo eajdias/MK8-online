@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env, dep_include, shaderc_link
 
 
 def function(text, signature):
@@ -110,7 +110,7 @@ int main(void) {
             src.write_text(code,encoding='utf-8')
             env=dict(compiler_env(),PATH=str(DEPS/'bin')+os.pathsep+os.environ['PATH'])
             exe=out/'block.exe'
-            subprocess.run([DEFAULT_COMPILER,'cc','-target','x86_64-windows-gnu','-O1','-UNDEBUG',
+            subprocess.run([*cflags(), '-I'+str(dep_include()),'-O1','-UNDEBUG',
                             '-I'+str(runtime/'nvn/maxwell'),'-I'+str(DEPS/'include'),src,
-                            DEPS/'lib/libshaderc_shared.dll.a','-o',exe],env=env,check=True,timeout=120)
+                            *shaderc_link(),'-o',exe],env=env,check=True,timeout=120)
             subprocess.run([exe],env=env,check=True,timeout=20)

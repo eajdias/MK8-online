@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env, dep_include
 import bc_render
 
 
@@ -147,7 +147,7 @@ int main(void) {
 ''', encoding='utf-8')
             exe = out/'bc.exe'
             env = compiler_env()
-            build = subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-I'+str(runtime),
+            build = subprocess.run([*cflags(), '-I'+str(dep_include()), '-O1', '-I'+str(runtime),
                                     '-I'+str(DEPS/'include'), str(source), '-o', str(exe)], env=env, capture_output=True, text=True)
             self.assertEqual(build.returncode, 0, build.stderr[-3000:])
             plain = {k: v for k, v in os.environ.items() if k != 'MK8_BC_RENDER_DIRECT'}

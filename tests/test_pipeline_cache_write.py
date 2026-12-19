@@ -8,17 +8,21 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env, dep_include
 
 HARNESS = r'''
-#include <windows.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#ifdef _WIN32
+#include <windows.h>
 #include <direct.h>
 #define mkdir(path, mode) _mkdir(path)
+#else
+#include <unistd.h>
+#endif
 #define VK_SUCCESS 0
 #define LOG(...) ((void)0)
 static struct { int dev, pcache; } g_vk;
@@ -56,11 +60,21 @@ int main(void) {
         if (vk_pipeline_cache_save_locked() || !contents("old!")) return 10 + fault;
     }
     fault = 0;
+#ifdef _WIN32
     HANDLE locked = CreateFileA("cache/vk_pipelines.bin", GENERIC_READ, FILE_SHARE_READ,
                                 NULL, OPEN_EXISTING, 0, NULL);
     if (locked == INVALID_HANDLE_VALUE) return 20;
+#else
+    // POSIX rename() replaces even a read-only destination and has no mandatory handle sharing: deny writes on
+    // the directory instead, which also blocks the temp file the save writes before renaming.
+    if (chmod("cache", 0555)) return 20;
+#endif
     bool ok = vk_pipeline_cache_save_locked();
+#ifdef _WIN32
     CloseHandle(locked);
+#else
+    chmod("cache", 0755);
+#endif
     if (ok || !contents("old!")) return 21;
     if (!vk_pipeline_cache_save_locked() || !contents("new!")) return 22;
     return 0;
@@ -80,7 +94,7 @@ class PipelineCacheWriteTests(unittest.TestCase):
             (out / 'writer.inc').write_text(text[start:end], encoding='utf-8')
             (out / 'test.c').write_text(HARNESS, encoding='utf-8')
             exe = out / 'test.exe'
-            built = subprocess.run([DEFAULT_COMPILER, 'cc', '-target', 'x86_64-windows-gnu',
+            built = subprocess.run([*cflags(), '-I'+str(dep_include()),
                                     '-O1', out / 'test.c', '-o', exe],
                                    capture_output=True, text=True, env=compiler_env())
             self.assertEqual(built.returncode, 0, built.stderr)

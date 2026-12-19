@@ -12,7 +12,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env, dep_include
 import vertex_cache_age
 
 HARNESS = r'''
@@ -97,7 +97,7 @@ class VertexCacheAgeTests(unittest.TestCase):
             harness = out/'harness.c'
             harness.write_text(HARNESS.replace('/*CACHE*/', cache).replace('/*SWEEP*/', sweep), encoding='utf-8')
             exe = out/'harness.exe'
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-Wno-unused-function',
+            subprocess.run([*cflags(), '-I'+str(dep_include()), '-O1', '-Wno-unused-function',
                             str(harness), '-o', str(exe)], env=compiler_env(), check=True, capture_output=True)
             env = {k: v for k, v in os.environ.items() if not k.startswith('MK8_')}
             result = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60, env=env)

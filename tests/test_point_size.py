@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env, dep_include, shaderc_link
 
 CHECK = r'''
 #include "translate.c"
@@ -65,9 +65,9 @@ class PointSizeTests(unittest.TestCase):
             src.write_text(CHECK,encoding='utf-8')
             env=dict(compiler_env(),PATH=str(DEPS/'bin')+os.pathsep+os.environ['PATH'])
             exe=out/'point.exe'
-            subprocess.run([DEFAULT_COMPILER,'cc','-target','x86_64-windows-gnu','-O1','-UNDEBUG',
+            subprocess.run([*cflags(), '-I'+str(dep_include()),'-O1','-UNDEBUG',
                             '-I'+str(runtime/'nvn/maxwell'),'-I'+str(DEPS/'include'),src,
-                            DEPS/'lib/libshaderc_shared.dll.a','-o',exe],check=True,env=env)
+                            *shaderc_link(),'-o',exe],check=True,env=env)
             subprocess.run([exe],check=True,env=env,timeout=10)
 
     def test_shared_draw_and_prefetch_state(self):
@@ -124,6 +124,6 @@ int main(void) {
 ''',encoding='utf-8')
             exe=out/'state.exe'
             env=compiler_env()
-            subprocess.run([DEFAULT_COMPILER,'cc','-target','x86_64-windows-gnu','-O1','-UNDEBUG',
+            subprocess.run([*cflags(), '-I'+str(dep_include()),'-O1','-UNDEBUG',
                             '-I'+str(DEPS/'include'),src,'-o',exe],check=True,env=env)
             subprocess.run([exe],check=True,env=env,timeout=10)

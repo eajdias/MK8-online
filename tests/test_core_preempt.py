@@ -13,7 +13,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env
 import core_preempt
 
 HARNESS = r'''
@@ -139,7 +139,7 @@ class CorePreemptTests(unittest.TestCase):
             harness = out/'harness.c'
             harness.write_text(HARNESS.replace('/*DEADLINE*/', deadline).replace('/*CORES*/', cores), encoding='utf-8')
             exe = out/'harness.exe'
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1', str(harness), '-o', str(exe)],
+            subprocess.run([*cflags(), '-O1', str(harness), '-o', str(exe)],
                            env=compiler_env(), check=True, capture_output=True)
             env = {k: v for k, v in os.environ.items() if not k.startswith(('MK8_', 'RECOMP_'))}
             waited, after, overlap, flag, _ = run(exe, env=env)

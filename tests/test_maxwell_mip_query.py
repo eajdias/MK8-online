@@ -10,7 +10,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from maxwell_mip_query import prepare
-from native import DEFAULT_COMPILER, TOOLS
+from native import DEFAULT_COMPILER, TOOLS, cflags, shaderc_link
 
 DEPS = TOOLS/'deps/packages/ucrt64'
 HARNESS = r'''
@@ -206,9 +206,9 @@ class MipQueryTests(unittest.TestCase):
             program.write_text(HARNESS, encoding='utf-8')
             env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(TOOLS/'cache'))
             env['PATH'] = str(DEPS/'bin')+os.pathsep+env.get('PATH', '')
-            command = [str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-UNDEBUG',
+            command = [*cflags(), '-O1', '-UNDEBUG',
                        '-I'+str(source), '-I'+str(DEPS/'include'), str(program), str(source/'translate.c'),
-                       str(DEPS/'lib/libshaderc_shared.dll.a')]
+                       *shaderc_link()]
             for baseline in (True, False):
                 exe = root/('before.exe' if baseline else 'after.exe')
                 if not baseline:

@@ -11,7 +11,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env, dep_include
 import texture_retire
 
 HARNESS = r'''
@@ -123,7 +123,7 @@ class TextureRetireTests(unittest.TestCase):
             harness = out/'harness.c'
             harness.write_text(HARNESS.replace('/*RETIRE*/', retire), encoding='utf-8')
             exe = out/'harness.exe'
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1', str(harness), '-o', str(exe)],
+            subprocess.run([*cflags(), '-I'+str(dep_include()), '-O1', str(harness), '-o', str(exe)],
                            env=compiler_env(), check=True, capture_output=True)
             result = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60)
             self.assertEqual(result.returncode, 0, result.stdout)
@@ -143,7 +143,7 @@ class TextureRetireTests(unittest.TestCase):
             harness = out/'pressure.c'
             harness.write_text(PRESSURE.replace('/*PRESSURE*/', pressure), encoding='utf-8')
             exe = out/'pressure.exe'
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1', str(harness), '-o', str(exe)],
+            subprocess.run([*cflags(), '-I'+str(dep_include()), '-O1', str(harness), '-o', str(exe)],
                            env=compiler_env(), check=True, capture_output=True)
             result = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60)
             self.assertEqual(result.returncode, 0, result.stdout)

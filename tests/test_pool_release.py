@@ -8,7 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env, dep_include
 import pool_release
 
 
@@ -109,7 +109,7 @@ int main(void) {
             source = out/'pool.c'
             source.write_text(fixture + body + range_code + unlisted + checks, encoding='utf-8')
             exe = out/'pool.exe'
-            result = subprocess.run([DEFAULT_COMPILER, 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-UNDEBUG',
+            result = subprocess.run([*cflags(), '-I'+str(dep_include()), '-O1', '-UNDEBUG',
                                      source, '-o', exe], capture_output=True, text=True, env=compiler_env())
             self.assertEqual(result.returncode, 0, result.stderr)
             subprocess.run([exe], check=True, timeout=30, env=compiler_env())
@@ -149,7 +149,7 @@ int main(void) {
 }
 ''', encoding='utf-8')
             exe = out/'copies.exe'
-            result = subprocess.run([DEFAULT_COMPILER, 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-UNDEBUG',
+            result = subprocess.run([*cflags(), '-I'+str(dep_include()), '-O1', '-UNDEBUG',
                                      source, '-o', exe], capture_output=True, text=True, env=compiler_env())
             self.assertEqual(result.returncode, 0, result.stderr)
             subprocess.run([exe], check=True, timeout=30, env=compiler_env())

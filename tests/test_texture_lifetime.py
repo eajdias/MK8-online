@@ -7,7 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
-from native import DEFAULT_COMPILER
+from native import DEFAULT_COMPILER, cflags, dep_include
 from host import prepare_host_sources
 
 
@@ -81,7 +81,7 @@ int main(void) {
                             encoding='utf-8')
             env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache'))
             exe = root/'ownership.exe'
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2', '-UNDEBUG', '-I'+str(ROOT/'runtime/mk8'), str(code), '-o', str(exe)], env=env, check=True)
+            subprocess.run([*cflags(), '-I'+str(dep_include()), '-O2', '-UNDEBUG', '-I'+str(ROOT/'runtime/mk8'), str(code), '-o', str(exe)], env=env, check=True)
             env.pop('MK8_TRACE_VRAM', None)
             subprocess.run([str(exe)], check=True, env=env)
             subprocess.run([str(exe)], check=True, env=dict(env, MK8_TRACE_VRAM='1'))
@@ -178,7 +178,7 @@ int main(int argc, char **argv) {
 ''', encoding='utf-8')
             env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache'))
             exe = out/'retire.exe'
-            result = subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-UNDEBUG',
+            result = subprocess.run([*cflags(), '-I'+str(dep_include()), '-O1', '-UNDEBUG',
                                      '-I'+str(ROOT/'runtime/mk8'), str(source), '-o', str(exe)],
                                     capture_output=True, text=True, env=env)
             self.assertEqual(result.returncode, 0, result.stderr)

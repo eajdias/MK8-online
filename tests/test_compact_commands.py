@@ -8,7 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env, dep_include
 import compact_commands
 
 
@@ -85,7 +85,7 @@ int main(void) {
 '''.replace('/*RECORDERS*/', raw+rec+generic)
             c, exe = out/'compact.c', out/'compact.exe'
             c.write_text(source, encoding='utf-8')
-            result = subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1',
+            result = subprocess.run([*cflags(), '-I'+str(dep_include()), '-O1',
                                      '-I'+str(runtime), '-I'+str(DEPS/'include'), str(c), '-o', str(exe)],
                                     env=compiler_env(), capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)

@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env, dep_include
 
 HARNESS = r'''
 #include <assert.h>
@@ -123,7 +123,7 @@ class OcclusionCapacityTests(unittest.TestCase):
             exe = out / 'test.exe'
             command = [DEFAULT_COMPILER, '-O1', '-UNDEBUG', out / 'test.c', '-o', exe]
             if os.name == 'nt':
-                command = [DEFAULT_COMPILER, 'cc', '-target', 'x86_64-windows-gnu',
+                command = [*cflags(), '-I'+str(dep_include()),
                            '-O1', '-UNDEBUG', out / 'test.c', '-o', exe]
             result = subprocess.run(command, capture_output=True, text=True, env=compiler_env())
             self.assertEqual(result.returncode, 0, result.stderr)

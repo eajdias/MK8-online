@@ -7,7 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'toolchain'))
-from native import DEFAULT_COMPILER, TOOLS, compiler_env
+from native import DEFAULT_COMPILER, TOOLS, cflags, compiler_env, dep_include
 import packed_color
 
 
@@ -63,7 +63,7 @@ int main(void) {
                 source = root/(label+'.c')
                 source.write_text(preamble+mapping+harness, encoding='utf-8')
                 exe = root/(label+'.exe')
-                result = subprocess.run([DEFAULT_COMPILER,'cc','-target','x86_64-windows-gnu','-O1',
+                result = subprocess.run([*cflags(), '-I'+str(dep_include()),'-O1',
                                          '-I'+str(TOOLS/'deps/packages/ucrt64/include'),source,'-o',exe],
                                         capture_output=True,text=True,env=compiler_env())
                 self.assertEqual(result.returncode,0,result.stderr)

@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER
+from native import DEFAULT_COMPILER, cflags, dep_include
 import env_cache  # (reads are cached after every other patch)
 import shader_ahead
 
@@ -48,7 +48,7 @@ int main(void) {
 ''', encoding='utf-8')
             exe = out/'hitch.exe'
             env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache'))
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2', str(source), '-o', str(exe)],
+            subprocess.run([*cflags(), '-I'+str(dep_include()), '-O2', str(source), '-o', str(exe)],
                            env=env, check=True)
             subprocess.run([str(exe)], check=True, timeout=30)
 
@@ -89,7 +89,7 @@ int main(int argc, char **argv) {
 ''', encoding='utf-8')
             exe = out/'ahead.exe'
             env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache'))
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2', str(source), '-o', str(exe)],
+            subprocess.run([*cflags(), '-I'+str(dep_include()), '-O2', str(source), '-o', str(exe)],
                            env=env, check=True)
             base = {k: v for k, v in os.environ.items() if k != 'LARECOMP_AHEAD'}
             subprocess.run([str(exe)], check=True, env=base, timeout=30)                                    # unset: off

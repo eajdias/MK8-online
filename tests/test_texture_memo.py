@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER, TOOLS
+from native import DEFAULT_COMPILER, TOOLS, cflags, dep_include
 
 
 @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native compiler required')
@@ -20,7 +20,7 @@ class TextureMemoTests(unittest.TestCase):
             runtime = prepare_host_sources(ROOT/'upstream/smm2recomp/recomp', out)
             exe = out/'shadow-array.exe'
             env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(TOOLS/'cache'))
-            subprocess.run([str(DEFAULT_COMPILER),'cc','-O1','-UNDEBUG','-I'+str(runtime),
+            subprocess.run([*cflags(), '-I'+str(dep_include()),'-O1','-UNDEBUG','-I'+str(runtime),
                             '-I'+str(DEPS/'include'),str(ROOT/'tests/shadow_array.c'),'-o',str(exe)],
                            check=True,env=env,timeout=90)
             subprocess.run([str(exe)],check=True,timeout=10)
@@ -35,7 +35,7 @@ class TextureMemoTests(unittest.TestCase):
             (out/'dummy_factory.inc').write_text(view_types+factory)
             exe = out/'dummy.exe'
             env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(TOOLS/'cache'))
-            subprocess.run([str(DEFAULT_COMPILER),'cc','-O1','-UNDEBUG','-I'+str(out),'-I'+str(runtime),
+            subprocess.run([*cflags(), '-I'+str(dep_include()),'-O1','-UNDEBUG','-I'+str(out),'-I'+str(runtime),
                             '-I'+str(DEPS/'include'),str(ROOT/'tests/shadow_dummy.c'),'-o',str(exe)],check=True,env=env,timeout=90)
             subprocess.run([str(exe)],check=True,timeout=10)
 
@@ -224,7 +224,7 @@ int main(void) {
             exe=out/'memo.exe'
             env=dict(os.environ,ZIG_GLOBAL_CACHE_DIR=str(TOOLS/'cache'))
             env.pop('LARECOMP_VK_NO_TEX_MEMO',None)
-            build=subprocess.run([str(DEFAULT_COMPILER),'cc','-target','x86_64-windows-gnu','-O1','-UNDEBUG','-I'+str(runtime),'-I'+str(DEPS/'include'),str(code),'-o',str(exe)],env=env,capture_output=True,text=True,timeout=90)
+            build=subprocess.run([*cflags(), '-I'+str(dep_include()),'-O1','-UNDEBUG','-I'+str(runtime),'-I'+str(DEPS/'include'),str(code),'-o',str(exe)],env=env,capture_output=True,text=True,timeout=90)
             self.assertEqual(build.returncode,0,build.stderr)
             result=subprocess.run([str(exe)],env=env,capture_output=True,text=True,timeout=10)
             self.assertEqual(result.returncode,0,result.stderr)

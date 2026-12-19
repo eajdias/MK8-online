@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER
+from native import DEFAULT_COMPILER, cflags, shaderc_link
 
 
 @unittest.skipUnless(DEFAULT_COMPILER.is_file() and (DEPS/'include/shaderc/shaderc.h').is_file(), 'Native shader toolchain required')
@@ -56,5 +56,5 @@ int main(void) {
             exe = root/'gather.exe'
             env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache'))
             env['PATH'] = str(DEPS/'bin')+os.pathsep+env.get('PATH','')
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-UNDEBUG', '-I'+str(runtime/'nvn/maxwell'), '-I'+str(DEPS/'include'), str(program), str(runtime/'nvn/maxwell/translate.c'), str(DEPS/'lib/libshaderc_shared.dll.a'), '-o', str(exe)], env=env, check=True)
+            subprocess.run([*cflags(), '-O1', '-UNDEBUG', '-I'+str(runtime/'nvn/maxwell'), '-I'+str(DEPS/'include'), str(program), str(runtime/'nvn/maxwell/translate.c'), *shaderc_link(), '-o', str(exe)], env=env, check=True)
             subprocess.run([str(exe)], env=env, check=True, timeout=20)

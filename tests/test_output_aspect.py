@@ -8,7 +8,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env
 
 
 @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native compiler required')
@@ -41,7 +41,7 @@ int main(void) {
 '''
             c, exe = root/'aspect.c', root/'aspect.exe'
             c.write_text(source, encoding='utf-8')
-            built = subprocess.run([str(DEFAULT_COMPILER),'cc','-target','x86_64-windows-gnu','-O1','-UNDEBUG',
+            built = subprocess.run([*cflags(),'-O1','-UNDEBUG',
                 '-I'+str(runtime),str(c),'-o',str(exe)],env=compiler_env(),capture_output=True,text=True)
             self.assertEqual(built.returncode,0,built.stderr)
             ran = subprocess.run([str(exe)],capture_output=True,text=True,timeout=15)

@@ -12,7 +12,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env, dep_include
 import translation_cache
 
 HARNESS = r'''
@@ -155,7 +155,7 @@ class TranslationCacheTests(unittest.TestCase):
             harness = out/'harness.c'
             harness.write_text(HARNESS, encoding='utf-8')
             exe = out/'harness.exe'
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-UNDEBUG',
+            subprocess.run([*cflags(), '-I'+str(dep_include()), '-O1', '-UNDEBUG',
                             '-I'+str(runtime), '-I'+str(runtime/'nvn'), str(harness),
                             str(runtime/'nvn/maxwell/translate.c'), str(ROOT/'runtime/mk8/graphics/translation_cache.c'),
                             '-o', str(exe)], env=compiler_env(), check=True, capture_output=True)

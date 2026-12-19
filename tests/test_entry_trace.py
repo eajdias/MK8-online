@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env
 import entry_trace
 
 RT_H = r'''
@@ -89,7 +89,7 @@ class EntryTraceTests(unittest.TestCase):
             (out/'inc/rt.h').write_text(RT_H, encoding='utf-8')
             (out/'harness.c').write_text(HARNESS, encoding='utf-8')
             exe = out/'harness.exe'
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-I', str(out/'inc'),
+            subprocess.run([*cflags(), '-O1', '-I', str(out/'inc'),
                             str(out/'harness.c'), str(ROOT/'runtime/mk8/support/entry_trace.c'), '-o', str(exe)],
                            env=compiler_env(), check=True, capture_output=True)
             result = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60)

@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env, dep_include
 import scene_scale
 
 
@@ -65,7 +65,7 @@ int main(int argc, char **argv) {
 typedef struct { unsigned target,samples,flags,width,height,depth,levels,format; } NvnTexture;
 '''+decision+harness, encoding='utf-8')
                 exe=root/(label+'.exe')
-                result=subprocess.run([DEFAULT_COMPILER,'cc','-target','x86_64-windows-gnu','-O1',source,'-o',exe],
+                result=subprocess.run([*cflags(), '-I'+str(dep_include()),'-O1',source,'-o',exe],
                                       capture_output=True,text=True,env=compiler_env())
                 self.assertEqual(result.returncode,0,result.stderr)
                 env={k:v for k,v in os.environ.items() if k!='LARECOMP_NO_SCALE'}

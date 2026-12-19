@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER
+from native import DEFAULT_COMPILER, cflags
 
 
 @unittest.skipUnless(os.name == 'nt' and DEFAULT_COMPILER.is_file(), 'Windows native compiler required')
@@ -76,7 +76,7 @@ int main(void) {
 }
 ''', encoding='utf-8')
             exe = out/'stack.exe'
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu',
+            subprocess.run([*cflags(),
                             '-O1', '-UNDEBUG', str(source), '-o', str(exe), '-lpthread',
                             '-Wl,--stack,268435456'],
                 env=dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache')), check=True)

@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env, dep_include
 import depth_bias
 
 
@@ -147,7 +147,7 @@ class DepthBiasTests(unittest.TestCase):
             source = out/'bias.c'
             source.write_text(HARNESS.replace('@PRODUCTION@', production), encoding='utf-8')
             exe = out/'bias.exe'
-            build = subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu',
+            build = subprocess.run([*cflags(), '-I'+str(dep_include()),
                                     '-O2', str(source), '-o', str(exe)],
                                    env=compiler_env(), capture_output=True, text=True, timeout=60)
             self.assertEqual(build.returncode, 0, build.stderr[-3000:])
