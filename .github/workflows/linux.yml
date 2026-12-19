@@ -81,6 +81,9 @@ jobs:
             tests.test_settings_values tests.test_ui_language tests.test_game_settings tests.test_save_data \
             tests.test_menu_audio tests.test_desired_language tests.test_course_music tests.test_audio_voice_start \
             tests.test_infinity_runtime
+          # Submission fence scan, Yaz0, Vulkan driver report, Linux build targets.
+          local/python/bin/python -m unittest tests.test_leaf_lists tests.test_yaz0_native \
+            tests.test_vulkan_driver_log tests.test_linux_arch
       - name: Build and verify packages
         env:
           # Builds other than a release tag report "<version>-<short commit>" in the launcher.

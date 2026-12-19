@@ -8,7 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env, dep_include
 import leaf_lists
 
 
@@ -140,8 +140,8 @@ class LeafListTests(unittest.TestCase):
                       .replace('/*END*/', leaf_lists.END_NEW))
             c, exe = out/'leaf_lists.c', out/'leaf_lists.exe'
             c.write_text(source, encoding='utf-8')
-            built = subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1',
-                                    '-I'+str(runtime), '-I'+str(DEPS/'include'), str(c), '-o', str(exe)],
+            built = subprocess.run([*cflags(), '-O1',
+                                    '-I'+str(runtime), '-I'+str(dep_include()), str(c), '-o', str(exe)],
                                    env=compiler_env(), capture_output=True, text=True)
             self.assertEqual(built.returncode, 0, built.stderr[-4000:])
 

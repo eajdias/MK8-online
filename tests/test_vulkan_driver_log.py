@@ -8,7 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env, dep_include
 import vulkan_driver_log
 
 HARNESS = r'''
@@ -74,7 +74,7 @@ int main(void) {
 '''
 
 
-@unittest.skipUnless(DEFAULT_COMPILER.is_file() and (DEPS/'include/vulkan/vulkan.h').is_file(), 'Native tools required')
+@unittest.skipUnless(DEFAULT_COMPILER.is_file() and (dep_include()/'vulkan/vulkan.h').is_file(), 'Native tools required')
 class VulkanDriverLogTests(unittest.TestCase):
     def test_prepared_report_bounds_driver_strings_and_layer_list(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -87,8 +87,8 @@ class VulkanDriverLogTests(unittest.TestCase):
             source = root/'driver_log.c'
             source.write_text(HARNESS.replace('BLOCK', vulkan_driver_log.LOG_DRIVER), encoding='utf-8')
             exe = root/'driver_log.exe'
-            build = subprocess.run([DEFAULT_COMPILER, 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-UNDEBUG',
-                                    '-I'+str(DEPS/'include'), source, '-o', exe],
+            build = subprocess.run([*cflags(), '-O1', '-UNDEBUG',
+                                    '-I'+str(dep_include()), source, '-o', exe],
                                    env=compiler_env(), capture_output=True, text=True)
             self.assertEqual(build.returncode, 0, build.stderr)
             run = subprocess.run([exe], capture_output=True, text=True, timeout=20)

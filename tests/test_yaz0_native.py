@@ -17,7 +17,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env
 import yaz0_native
 
 
@@ -214,7 +214,7 @@ class Yaz0NativeTests(unittest.TestCase):
             harness = out/'harness.c'
             harness.write_text(HARNESS % loop, encoding='utf-8')
             exe = out/'harness.exe'
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-I'+str(runtime),
+            subprocess.run([*cflags(), '-O1', '-I'+str(runtime),
                             str(harness), str(ROOT/'runtime/mk8/support/yaz0.c'), '-o', str(exe)],
                            env=compiler_env(), check=True, capture_output=True)
             rng = random.Random(14112026)
