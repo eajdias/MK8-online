@@ -13,7 +13,7 @@
 // Present (backend_present) records directly ("direct" segments, real command buffers recorded on this thread):
 // the menu (ImGui) and frame generation get that command buffer and record into it themselves.
 //
-// MK8_PARALLEL_RECORD=1/0 forces it on/off; the default is on with MK8_EIGHT_PLAYERS. Off whenever DLSS / FSR (their
+// MK8_PARALLEL_RECORD=1/0 forces it on/off; the default is on for split-screen 2P+. Off whenever DLSS / FSR (their
 // libraries take command buffers) or GPU occlusion conditions (MK8_OCCL_GPU) are on.
 
 #define MK8R_FAKE ((VkCommandBuffer)(uintptr_t)0x6d6b38724641ull)  // (never a real handle)
@@ -170,7 +170,7 @@ static bool mk8r_on(void) {
     if (mk8r_state >= 0) return mk8r_state;
     const char *v = getenv("MK8_PARALLEL_RECORD");
     int players = mk8r_flag("MK8_EIGHT_PLAYERS") ? 8 : mk8_split_players();
-    bool want = v ? strcmp(v, "0") != 0 : players >= 3;
+    bool want = v ? strcmp(v, "0") != 0 : players >= 2;
     const char *why = NULL;
     if (want && (mk8r_flag("MK8_DLSS") || mk8r_flag("MK8_DLSS_FG") || mk8r_flag("MK8_FSR4") || mk8r_flag("MK8_FSR_FG") ||
                  mk8r_flag("MK8_FSR4_CAPTURE")))
@@ -178,7 +178,7 @@ static bool mk8r_on(void) {
     if (want && mk8_cr_enabled()) want = false, why = " (MK8_OCCL_GPU on)";
     if (!want && !v) {
         // Without an explicit value the player count decides, and it is only known once a race is loaded:
-        // keep watching it (menu, 1-2 players) instead of deciding off for the whole session.
+        // keep watching it (menu, 1 player) instead of deciding off for the whole session.
         static int logged = -1;
         if (players != logged) { logged = players; LOG("[mk8] parallel command recording: off (players %d)\n", players); }
         return false;
