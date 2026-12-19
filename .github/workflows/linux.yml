@@ -57,6 +57,30 @@ jobs:
             tests.test_dlss tests.test_dlss_fg tests.test_fsr4_provider tests.test_launcher_payload \
             tests.test_package_payload tests.test_package_guard tests.test_guest_source tests.test_prebuilt_host \
             tests.test_shader_budget_burst
+      - name: Native harness regression tests (graphics, input, settings)
+        run: |
+          # Graphics/render (parallel record, split-screen, shaders, textures, occlusion).
+          local/python/bin/python -m unittest tests.test_aspect_ratio tests.test_bc_output tests.test_bc_render \
+            tests.test_bloom_mask tests.test_build_priority tests.test_castle_bloom tests.test_castle_blur \
+            tests.test_compact_commands tests.test_compute_flush tests.test_compute_gpu tests.test_core_preempt \
+            tests.test_depth_bias tests.test_depth_clamp tests.test_dynres_median tests.test_entry_trace \
+            tests.test_frame_capture tests.test_hot_paths tests.test_maxwell_gather tests.test_maxwell_interpolation \
+            tests.test_maxwell_mip_query tests.test_occlusion tests.test_occlusion_capacity tests.test_output_aspect \
+            tests.test_packed_color tests.test_pipeline_cache_write tests.test_point_size tests.test_pool_release \
+            tests.test_present_mode tests.test_sampler_inline tests.test_scene_scale tests.test_shader_ahead \
+            tests.test_shared_vram tests.test_snapshot_memory tests.test_snapshot_precise tests.test_texture_compare \
+            tests.test_texture_finalize tests.test_texture_init tests.test_texture_lifetime tests.test_texture_memo \
+            tests.test_texture_pool tests.test_texture_readback tests.test_texture_retire tests.test_texture_size_hoist \
+            tests.test_thread_stack tests.test_translation_cache tests.test_vcache_staged tests.test_vertex_cache_age
+          # Input and controllers.
+          local/python/bin/python -m unittest tests.test_controller_motion_guest tests.test_controller_pointer \
+            tests.test_mixed_gamepads tests.test_steam_gamepads tests.test_dualsense_usb tests.test_manual_applet \
+            tests.test_manual_mods tests.test_lan_vote tests.test_auto_lan
+          # Settings, menu and save.
+          local/python/bin/python -m unittest tests.test_settings_button tests.test_settings_menu \
+            tests.test_settings_values tests.test_ui_language tests.test_game_settings tests.test_save_data \
+            tests.test_menu_audio tests.test_desired_language tests.test_course_music tests.test_audio_voice_start \
+            tests.test_infinity_runtime
       - name: Build and verify packages
         env:
           # Builds other than a release tag report "<version>-<short commit>" in the launcher.
