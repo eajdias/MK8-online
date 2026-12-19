@@ -7,7 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env
 
 
 class SettingsButtonTests(unittest.TestCase):
@@ -136,7 +136,7 @@ int main(int argc, char **argv) {
 }
 ''', encoding='utf-8')
             exe = root/'test.exe'
-            result = subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2', '-UNDEBUG',
+            result = subprocess.run([*cflags(), '-O2', '-UNDEBUG',
                                      '-I'+str(root), '-I'+str(ROOT/'upstream/smm2recomp/recomp/runtime'),
                                      str(root/'test.c'), str(ROOT/'runtime/mk8/support/settings_button.c'), '-o', str(exe)],
                                     env=compiler_env(), capture_output=True, text=True)

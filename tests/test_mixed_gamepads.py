@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'toolchain'))
 from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env
 
 
 @unittest.skipUnless(DEFAULT_COMPILER.is_file() and (DEPS / 'bin/SDL3.dll').is_file(), 'Native SDL toolchain required')
@@ -43,11 +43,11 @@ extern "C" int mk8_pause_owner(SDL_JoystickID id);
 extern "C" void mk8_release_pause_button(SDL_JoystickID,unsigned);
 ''' + chord + '\nextern "C" bool settings_test_chord(const SDL_Event *e,bool captured) { return mk8_settings_chord(e,captured); }', encoding='utf-8')
             bridge=out / 'chord.o'
-            build=subprocess.run([DEFAULT_COMPILER,'c++','-target','x86_64-windows-gnu','-O1','-I'+str(DEPS/'include'),
+            build=subprocess.run([*cflags(cpp=True),'-O1','-I'+str(DEPS/'include'),
                                   '-c',out/'chord.cpp','-o',bridge],env=compiler_env(),capture_output=True,text=True,timeout=90)
             self.assertEqual(build.returncode,0,build.stderr)
             exe = out / 'mixed.exe'
-            build = subprocess.run([DEFAULT_COMPILER, 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-UNDEBUG',
+            build = subprocess.run([*cflags(), '-O1', '-UNDEBUG',
                                     '-I' + str(out), '-I' + str(runtime), '-I' + str(DEPS / 'include'),
                                     '-DMK8_TEST_TITLE_INPUT', '-I' + str(ROOT / 'runtime/mk8/support'),
                                     ROOT / 'tests/steam_gamepads_harness.c', ROOT / 'tests/fixtures/mixed_gamepads.c', ROOT / 'runtime/mk8/support/joycon_modes.c',

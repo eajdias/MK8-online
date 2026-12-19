@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'toolchain'))
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env
 import settings_menu
 
 
@@ -57,7 +57,7 @@ int main() {
 }
 ''', encoding='utf-8')
             exe = root / 'palette.exe'
-            build = subprocess.run([str(DEFAULT_COMPILER), 'c++', '-target', 'x86_64-windows-gnu', '-O2', '-UNDEBUG',
+            build = subprocess.run([*cflags(cpp=True), '-O2', '-UNDEBUG',
                                     '-I'+str(ROOT / 'upstream/smm2recomp/recomp/third_party/imgui'),
                                     str(source), '-o', str(exe)], env=compiler_env(), capture_output=True, text=True)
             self.assertEqual(build.returncode, 0, build.stderr[-3000:])
@@ -183,7 +183,7 @@ int main(int argc, char **argv) {
 }
 """, encoding='utf-8')
             exe = root / 'test.exe'
-            build = subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu',
+            build = subprocess.run([*cflags(),
                                     '-O2', '-UNDEBUG', '-I' + str(root), str(source),
                                     str(ROOT / 'runtime/mk8/support/settings_menu.c'), '-o', str(exe)],
                                    env=compiler_env(), capture_output=True, text=True)

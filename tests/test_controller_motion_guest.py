@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 import controller_motion
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env
 
 
 HARNESS = r'''
@@ -125,7 +125,7 @@ class MotionGuestTests(unittest.TestCase):
             harness = runtime/'hle/test.c'
             harness.write_text(HARNESS.replace('/*DISPATCH*/', dispatch), encoding='utf-8')
             exe = runtime/'test.exe'
-            cmd = [str(DEFAULT_COMPILER), 'cc', '-O1', '-target', 'x86_64-windows-gnu', str(harness), '-o', str(exe)]
+            cmd = [*cflags(), '-O1', str(harness), '-lm', '-o', str(exe)]
             build = subprocess.run(cmd, env=compiler_env(), capture_output=True, text=True)
             self.assertEqual(build.returncode, 0, build.stderr)
             test = subprocess.run([str(exe)], capture_output=True, text=True, timeout=30)

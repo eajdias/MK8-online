@@ -11,7 +11,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 import experimental
-from native import DEFAULT_COMPILER
+from native import DEFAULT_COMPILER, cflags
 
 
 @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native compiler required')
@@ -62,7 +62,7 @@ int main(void) {
             patched = experimental.guard_mii_transition_callbacks(source.replace('\n', '\r\n'))
             prepared.write_text(patched, encoding='utf-8')
             exe = root / 'friend-card-transition.exe'
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu',
+            subprocess.run([*cflags(),
                             '-O2', '-UNDEBUG', str(prepared), '-o', str(exe)], check=True)
             subprocess.run([str(exe)], check=True, timeout=20)
 
@@ -146,7 +146,7 @@ int main(void) {
                 prepared = experimental.patch_friend_card(prior, root / 'out', src)
                 self.assertIn('/* independent generated-code patch */', prepared.read_text())
             exe = root / 'friend-card.exe'
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu',
+            subprocess.run([*cflags(),
                             '-O2', '-UNDEBUG', str(prepared), '-o', str(exe)], check=True)
             subprocess.run([str(exe)], check=True, timeout=20)
 
@@ -226,7 +226,7 @@ int main(void) {
             with patch.object(experimental, 'LAN_VOTE_SHA256', hashlib.sha256(raw).hexdigest()):
                 prepared = experimental.patch_no_mii_unit(src, root/'out')
             exe = root/'vote.exe'
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu',
+            subprocess.run([*cflags(),
                             '-O2', '-UNDEBUG', str(prepared), '-o', str(exe)],
                 env=dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache')), check=True)
             subprocess.run([str(exe)], check=True, timeout=20)
@@ -283,6 +283,6 @@ int main(void) {
             with patch.object(experimental, 'PORTRAIT_SCREEN_SHA256', hashlib.sha256(raw).hexdigest()):
                 prepared=experimental.patch_no_mii_unit(src, root/'out')
             exe=root/'portrait.exe'
-            subprocess.run([str(DEFAULT_COMPILER),'cc','-target','x86_64-windows-gnu','-O2','-UNDEBUG',str(prepared),'-o',str(exe)],
+            subprocess.run([*cflags(),'-O2','-UNDEBUG',str(prepared),'-o',str(exe)],
                 env=dict(os.environ,ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache')),check=True)
             subprocess.run([str(exe)],check=True,timeout=20)

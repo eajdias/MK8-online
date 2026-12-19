@@ -9,7 +9,7 @@ import unittest
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env
 import manual_applet
 
 @unittest.skipUnless(DEFAULT_COMPILER.is_file(),'Native compiler required')
@@ -87,7 +87,7 @@ int main(void) {
 }
 ''',encoding='utf-8')
             exe=out/'manual.exe'
-            subprocess.run([str(DEFAULT_COMPILER),'cc','-target','x86_64-windows-gnu','-O2','-UNDEBUG',str(source),'-o',str(exe)],env=compiler_env(),check=True,capture_output=True)
+            subprocess.run([*cflags(),'-O2','-UNDEBUG',str(source),'-o',str(exe)],env=compiler_env(),check=True,capture_output=True)
             subprocess.run([str(exe)],check=True,timeout=30)
 
     def test_host_boundaries_fail_closed(self):

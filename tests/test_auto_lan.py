@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import unittest
 
-from toolchain.native import DEFAULT_COMPILER, compiler_env
+from toolchain.native import DEFAULT_COMPILER, cflags, compiler_env
 
 ROOT = Path(__file__).resolve().parents[1]
 HEADER = r'''
@@ -83,7 +83,7 @@ class AutoLanTests(unittest.TestCase):
             (folder/'kernel.h').write_text('#include "rt.h"\n')
             exe = folder/'test.exe'
             result = subprocess.run([
-                str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-UNDEBUG',
+                *cflags(), '-O1', '-UNDEBUG',
                 '-I'+str(folder), '-I'+str(ROOT/'runtime/mk8'), str(ROOT/'tests/native_auto_lan.c'),
                 str(ROOT/'runtime/mk8/net/auto_lan_menu.c'), '-o', str(exe),
             ], env=compiler_env(), capture_output=True, text=True, timeout=120)
@@ -107,7 +107,7 @@ class AutoLanTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='mk8-auto-lan-') as directory:
             folder=Path(directory);source=folder/'test.c';exe=folder/'test.exe'
             source.write_text(HARNESS)
-            subprocess.run([str(DEFAULT_COMPILER),'cc','-target','x86_64-windows-gnu','-O1','-UNDEBUG',
+            subprocess.run([*cflags(),'-O1','-UNDEBUG',
                             '-I'+str(ROOT/'runtime/mk8'),str(source),'-o',str(exe)],
                            env=compiler_env(),check=True,capture_output=True,timeout=120)
             for role in ('host','guest'):

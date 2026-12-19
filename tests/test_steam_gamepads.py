@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'toolchain'))
 from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env
 
 
 @unittest.skipUnless(DEFAULT_COMPILER.is_file() and (DEPS / 'bin/SDL3.dll').is_file(), 'Native SDL required')
@@ -17,7 +17,7 @@ class SteamGamepadTests(unittest.TestCase):
     def test_reader_recovers_a_silent_sensor_stream(self):
         with tempfile.TemporaryDirectory() as folder:
             exe = Path(folder) / 'reader-test.exe'
-            subprocess.run([DEFAULT_COMPILER, 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-UNDEBUG',
+            subprocess.run([*cflags(), '-O1', '-UNDEBUG',
                             '-I' + str(DEPS / 'include'), '-I' + str(ROOT / 'runtime/mk8/support'),
                             ROOT / 'tests/steam_motion_reader_harness.c', DEPS / 'lib/libSDL3.dll.a',
                             '-lole32', '-loleaut32', '-luuid', '-o', exe],
@@ -36,7 +36,7 @@ class SteamGamepadTests(unittest.TestCase):
             end = source.index('void input_handle_event(', start)
             (out / 'slots.inc').write_text(source[start:end], encoding='utf-8')
             exe = out / 'test.exe'
-            subprocess.run([DEFAULT_COMPILER, 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-UNDEBUG',
+            subprocess.run([*cflags(), '-O1', '-UNDEBUG',
                             '-I' + str(out), '-I' + str(DEPS / 'include'), '-I' + str(ROOT / 'runtime/mk8/support'),
                             ROOT / 'tests/steam_gamepads_harness.c', DEPS / 'lib/libSDL3.dll.a', '-o', exe],
                            env=compiler_env(), check=True)

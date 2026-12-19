@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'toolchain'))
 from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env
 
 
 @unittest.skipUnless(DEFAULT_COMPILER.is_file() and (DEPS / 'bin/SDL3.dll').is_file(), 'Native SDL toolchain required')
@@ -70,7 +70,7 @@ int main(void) {
 }
 ''', encoding='utf-8')
             exe = out / 'pointer.exe'
-            subprocess.run([DEFAULT_COMPILER, 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-UNDEBUG',
+            subprocess.run([*cflags(), '-O1', '-UNDEBUG',
                             '-I' + str(DEPS / 'include'), src, DEPS / 'lib/libSDL3.dll.a', '-o', exe],
                            env=compiler_env(), check=True, timeout=90)
             env = dict(os.environ, SDL_VIDEO_DRIVER='dummy', PATH=str(DEPS / 'bin') + os.pathsep + os.environ['PATH'])

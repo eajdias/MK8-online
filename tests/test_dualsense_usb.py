@@ -9,7 +9,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env
 
 C = r'''
 #include "dualsense_usb.c"
@@ -81,7 +81,7 @@ class DualSenseUsbTests(unittest.TestCase):
             out = Path(folder)
             (out/'probe.c').write_text(C, encoding='utf-8')
             exe = out/'probe.exe'
-            subprocess.run([DEFAULT_COMPILER, 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-UNDEBUG',
+            subprocess.run([*cflags(), '-O1', '-UNDEBUG',
                             '-I'+str(ROOT/'runtime/mk8/services'), out/'probe.c', '-lole32', '-luuid',
                             '-lcfgmgr32', '-o', exe], env=compiler_env(), check=True, timeout=100)
             env = os.environ.copy()
@@ -89,7 +89,7 @@ class DualSenseUsbTests(unittest.TestCase):
             subprocess.run([exe], check=True, timeout=10, env=env)
             # A present but incompatible library must not be used.
             (out/'old.c').write_text('__declspec(dllexport) unsigned renhdrum_version(void) { return 0x700; }')
-            subprocess.run([DEFAULT_COMPILER, 'cc', '-target', 'x86_64-windows-gnu', '-shared',
+            subprocess.run([*cflags(), '-shared',
                             out/'old.c', '-o', out/'renhdrum.dll'], env=compiler_env(), check=True, timeout=100)
             env["MK8_RENHDRUM_DLL"] = str(out/'renhdrum.dll')
             subprocess.run([exe], check=True, timeout=10, env=env)

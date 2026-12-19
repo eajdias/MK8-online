@@ -8,7 +8,7 @@ import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'toolchain'))
-from native import DEFAULT_COMPILER,compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env, sdl3_flags
 from host import DEPS,prepare_host_sources
 
 
@@ -32,7 +32,21 @@ class SettingsValuesTests(unittest.TestCase):
 #include <SDL3/SDL.h>
 #include <assert.h>
 #include <stdarg.h>
+#include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#define deny_writes(p) ((void)0)
+#define allow_writes(p) ((void)0)
+#else
+#include <sys/stat.h>
+static void deny_writes(const char *p) { chmod(p, 0444); }
+static void allow_writes(const char *p) { chmod(p, 0644); }
+#endif
+#ifdef _WIN32
+#define set_env(k, v) set_env((k), (v))
+#else
+#define set_env(k, v) setenv((k), (v), 1)
+#endif
 const char *const g_tunic_colours[N_TUNIC_COLOURS]={"Default"};
 const char *const g_heart_colours[N_HEART_COLOURS]={"Default"};
 static int windows,reboots,notices;
@@ -290,11 +304,11 @@ int main(int argc,char **argv) {
     int aspect=find(0,"Aspect ratio").id;
     int scaler=find(0,"Upscaler").id;
     assert(find(0,"Upscaler").maximum==1);
-    assert(!_putenv_s("MK8_READY_FSR3","1"));
+    assert(!set_env("MK8_READY_FSR3","1"));
     request(SETTINGS_STEP,scaler,1); assert(g_settings.upscaler==UPSCALE_FSR3);
     assert(!strcmp(find(0,"Upscaler").value,"AMD FSR 3.1.6"));
     request(SETTINGS_STEP,scaler,1); assert(g_settings.upscaler==UPSCALE_FSR3);
-    assert(!_putenv_s("MK8_READY_DLSS","1"));
+    assert(!set_env("MK8_READY_DLSS","1"));
     mk8_publish_settings(true,1000);
     request(SETTINGS_STEP,scaler,1); assert(g_settings.upscaler==UPSCALE_DLSS);
     mk8_publish_settings(true,1010);
@@ -302,16 +316,16 @@ int main(int argc,char **argv) {
     live=fopen(argv[1],"rb"); assert(live);
     memset(live_text,0,sizeof live_text); assert(fread(live_text,1,sizeof live_text-1,live)>0);
     fclose(live); assert(strstr(live_text,"upscaler = dlss"));
-    assert(!_putenv_s("MK8_READY_DLSS",""));
+    assert(!set_env("MK8_READY_DLSS",""));
     mk8_settings_values_sync();
     assert(!strcmp(find(0,"Upscaler").value,"NVIDIA DLSS SR"));
     request(SETTINGS_STEP,scaler,-1); assert(g_settings.upscaler==UPSCALE_FSR3);
-    assert(!_putenv_s("MK8_READY_FSR4","1"));
+    assert(!set_env("MK8_READY_FSR4","1"));
     request(SETTINGS_STEP,scaler,1); assert(g_settings.upscaler==UPSCALE_FSR4);
     request(SETTINGS_STEP,scaler,-1); assert(g_settings.upscaler==UPSCALE_FSR3);
-    assert(!_putenv_s("MK8_READY_FSR4",""));
+    assert(!set_env("MK8_READY_FSR4",""));
     request(SETTINGS_STEP,scaler,-1); assert(g_settings.upscaler==UPSCALE_FSR1);
-    assert(!_putenv_s("MK8_READY_FSR3",""));
+    assert(!set_env("MK8_READY_FSR3",""));
     request(SETTINGS_STEP,camera.id,1);
     assert(find(0,"Driving camera distance").current==110);
     request(SETTINGS_SET,camera.id,78);
@@ -369,13 +383,14 @@ int main(int argc,char **argv) {
     request(SETTINGS_FINISH,0,0); assert(mk8_settings_values_saved()==2);
     request(SETTINGS_BEGIN,0,0);
     request(SETTINGS_SET,find(1,"Master Volume").id,65);
-    assert(!_putenv_s("LARECOMP_SETTINGS",argv[2]));
+    assert(!set_env("LARECOMP_SETTINGS",argv[2]));
     request(SETTINGS_FINISH,0,0); assert(mk8_settings_values_saved()==-1 && g_settings.volume==.65f);
-    assert(!_putenv_s("LARECOMP_SETTINGS",argv[1]));
+    assert(!set_env("LARECOMP_SETTINGS",argv[1]));
     FILE *held=fopen(argv[1],"rb"); assert(held);
+    deny_writes(argv[1]);  // a held handle denies writes on Windows; read-only elsewhere
     request(SETTINGS_FINISH,0,0); assert(mk8_settings_values_saved()==-1);
     char previous[4096]={0}; assert(fread(previous,1,sizeof previous-1,held)>0);
-    assert(strstr(previous,"volume = 0.80")); fclose(held);
+    assert(strstr(previous,"volume = 0.80")); fclose(held); allow_writes(argv[1]);
     request(SETTINGS_FINISH,0,0); assert(mk8_settings_values_saved()==2);
     request(SETTINGS_BEGIN,0,0);
     for(int i=0;i<32;i++) assert(mk8_settings_values_request(SETTINGS_STEP,find(2,"Mapping device").id,1));
@@ -390,24 +405,24 @@ int main(int argc,char **argv) {
     assert(mk8_settings_values_request(SETTINGS_FINISH,0,SETTINGS_DETACHED));
     assert(mk8_settings_values_request(SETTINGS_FINISH,0,SETTINGS_DETACHED));
     assert(mk8_settings_values_saved()==1);
-    held=fopen(argv[1],"rb"); assert(held);
+    held=fopen(argv[1],"rb"); assert(held); deny_writes(argv[1]);
     mk8_settings_values_sync();
     assert(mk8_settings_values_saved()==-1 && notices==1 && g_settings.volume==.69f);
     memset(previous,0,sizeof previous);
     assert(fread(previous,1,sizeof previous-1,held)>0 && strstr(previous,"volume = 0.65"));
-    fclose(held);
+    fclose(held); allow_writes(argv[1]);
     // The retry must persist the unsaved value even without another edit.
     request(SETTINGS_BEGIN,0,0); request(SETTINGS_FINISH,0,0);
     assert(mk8_settings_values_saved()==2 && notices==1);
-    held=fopen(argv[1],"rb"); assert(held); memset(previous,0,sizeof previous);
+    held=fopen(argv[1],"rb"); assert(held); deny_writes(argv[1]); memset(previous,0,sizeof previous);
     assert(fread(previous,1,sizeof previous-1,held)>0 && strstr(previous,"volume = 0.69"));
-    fclose(held);
+    fclose(held); allow_writes(argv[1]);
     request(SETTINGS_BEGIN,0,0);
     request(SETTINGS_SET,find(1,"Master Volume").id,66);
-    assert(!_putenv_s("LARECOMP_SETTINGS",argv[2]));
+    assert(!set_env("LARECOMP_SETTINGS",argv[2]));
     request(SETTINGS_FINISH,0,1); assert(!reboots && mk8_settings_values_saved()==-1);
     request(SETTINGS_RESTART,0,1); assert(!reboots && mk8_settings_values_saved()==-1);
-    assert(!_putenv_s("LARECOMP_SETTINGS",argv[1]));
+    assert(!set_env("LARECOMP_SETTINGS",argv[1]));
     request(SETTINGS_SET,master.id,150);
     request(SETTINGS_FINISH,0,1); assert(!reboots && mk8_settings_values_saved()==3);
     request(SETTINGS_RESTART,0,0); assert(!reboots && mk8_settings_values_saved()==2);
@@ -422,10 +437,10 @@ int main(int argc,char **argv) {
 }
 ''',encoding='utf-8')
             exe=root/'test.exe'
-            result=subprocess.run([str(DEFAULT_COMPILER),'cc','-target','x86_64-windows-gnu','-O2','-UNDEBUG',
+            result=subprocess.run([*cflags(),'-O2','-UNDEBUG',
                 '-I'+str(runtime),'-I'+str(ROOT/'runtime/mk8/support'),'-I'+str(deps/'include'),
                 str(root/'test.c'),str(ROOT/'runtime/mk8/support/settings_values.c'),str(runtime/'settings.c'),
-                str(runtime/'hle/bindings.c'),str(deps/'lib/libSDL3.dll.a'),'-o',str(exe)],
+                str(runtime/'hle/bindings.c'),*sdl3_flags(),'-o',str(exe)],
                 env=compiler_env(),capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stderr[-4000:])
             ini=root/'settings.ini'
@@ -435,6 +450,9 @@ int main(int argc,char **argv) {
             env.pop('MK8_GAMEPAD_LAYOUT', None)
             for key in ('MK8_RENHDRUM_DLL','MK8_RENHDRUM_FAILED','MK8_SETTINGS_LANGUAGE'):
                 env.pop(key,None)
+            from native import WINDOWS
+            if not WINDOWS:
+                self.skipTest('DualSense HD Rumble (USB) is a Windows feature')
             usb_ini=root/'dual.ini'
             for mode, flags in [('first',{}), ('pending',{}), ('fail',{'MK8_RENHDRUM_FAILED':'1'}),
                                 ('ready',{'MK8_RENHDRUM_DLL':str(root/'renhdrum.dll')})]:

@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env
 from host import prepare_host_sources
 
 
@@ -19,7 +19,7 @@ class InstalledMods(unittest.TestCase):
             cwd = Path(tmp)
             runtime = prepare_host_sources(ROOT/'upstream/smm2recomp/recomp', cwd/'host')
             exe = cwd/'lookup.exe'
-            subprocess.run([str(DEFAULT_COMPILER),'cc','-O1','-UNDEBUG','-target','x86_64-windows-gnu',
+            subprocess.run([*cflags(),'-O1','-UNDEBUG',
                             '-I',str(runtime),str(ROOT/'tests/fixtures/manual_mods.c'),str(runtime/'usermods.c'),
                             str(runtime/'mods.c'),str(runtime/'romfs_build.c'),
                             str(ROOT/'runtime/mk8/support/romfs_overlay.c'),
