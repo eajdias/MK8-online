@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER
+from native import DEFAULT_COMPILER, cflags
 
 
 def between(text, start, end):
@@ -38,7 +38,9 @@ class AudioVoiceStartTests(unittest.TestCase):
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#ifdef _WIN32
 typedef int pthread_mutex_t, pthread_t;
+#endif
 typedef void KEvent, SDL_AudioStream;
 #define LOG(...) ((void)0)
 ''' + types + r'''
@@ -160,8 +162,8 @@ int main(int argc,char **argv) {
         program.write_text(source, encoding='utf-8')
         cls.exe = out/'audio-start.exe'
         env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache'))
-        result = subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2',
-                                 '-UNDEBUG', str(program), '-o', str(cls.exe)],
+        result = subprocess.run([*cflags(), '-O2',
+                                 '-UNDEBUG', str(program), '-lm', '-o', str(cls.exe)],
                                 env=env, capture_output=True, text=True)
         if result.returncode:
             cls.folder.cleanup()

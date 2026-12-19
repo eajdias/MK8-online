@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "toolchain"))
 from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env, sdl3_flags
 
 
 @unittest.skipUnless(DEFAULT_COMPILER.is_file(), "Native compiler required")
@@ -25,12 +25,12 @@ class MenuAudioTests(unittest.TestCase):
             (root / "catalog_pages.inc").write_text(video + menu[controls:menu.index("\n}", controls) + 2], encoding="utf-8")
             imgui = ROOT / "upstream/smm2recomp/recomp/third_party/imgui"
             exe = root / "widgets.exe"
-            command = [DEFAULT_COMPILER, "c++", "-target", "x86_64-windows-gnu", "-O1", "-UNDEBUG",
+            command = [*cflags(cpp=True), "-O1", "-UNDEBUG",
                        "-I" + str(root), "-I" + str(runtime), "-I" + str(DEPS / "include"), "-I" + str(imgui),
                        ROOT / "tests/fixtures/menu_settings_catalog.cpp",
                        *(imgui / name for name in ("imgui.cpp","imgui_draw.cpp","imgui_widgets.cpp","imgui_tables.cpp")),
                        "-x", "c", runtime / "settings.c", runtime / "hle/bindings.c", ROOT / "runtime/mk8/support/joycon_modes.c", "-x", "none",
-                       DEPS / "lib/libSDL3.dll.a", "-o", exe]
+                       *sdl3_flags(), "-o", exe]
             env = dict(os.environ, LARECOMP_SETTINGS=str(root / "mk8d.ini"), PATH=str(DEPS / "bin") + os.pathsep + os.environ["PATH"])
             for missing in (False, True):
                 if missing:
@@ -127,10 +127,10 @@ int main(int argc,char **argv) {
 }
 ''', encoding="utf-8")
             exe = root / "menu.exe"
-            subprocess.run([DEFAULT_COMPILER, "c++", "-target", "x86_64-windows-gnu", "-O1", "-UNDEBUG",
+            subprocess.run([*cflags(cpp=True), "-O1", "-UNDEBUG",
                             "-I" + str(runtime), "-I" + str(DEPS / "include"), source, "-x", "c",
                             runtime / "settings.c", runtime / "hle/bindings.c", ROOT / "runtime/mk8/support/joycon_modes.c", "-x", "none",
-                            DEPS / "lib/libSDL3.dll.a", "-o", exe], env=compiler_env(), check=True)
+                            *sdl3_flags(), "-o", exe], env=compiler_env(), check=True)
             ini = root / "mk8d.ini"
             ini.write_text("volume = 0.80\n", encoding="utf-8")
             env = dict(os.environ, LARECOMP_SETTINGS=str(ini), PATH=str(DEPS / "bin") + os.pathsep + os.environ["PATH"])

@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'toolchain'))
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env
 
 
 class UiLanguageTest(unittest.TestCase):
@@ -21,7 +21,7 @@ class UiLanguageTest(unittest.TestCase):
                               'int main(void) { fputs(mk8_ui_text("Ajustes", "Settings", "Configuración"), stdout); return 0; }\n',
                               encoding='utf-8')
             exe = root / 'language.exe'
-            build = subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2',
+            build = subprocess.run([*cflags(), '-O2',
                                     '-I' + str(ROOT / 'runtime/mk8/net'), str(source), '-o', str(exe)],
                                    env=compiler_env(), capture_output=True, text=True)
             self.assertEqual(build.returncode, 0, build.stderr[-3000:])

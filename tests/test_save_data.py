@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, WINDOWS, cflags, compiler_env
 import save_data
 import save_file_close
 
@@ -24,8 +24,12 @@ HARNESS = r'''
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#ifdef _WIN32
 #include <windows.h>
 #include "platform/win_compat.h"
+#else
+#include <unistd.h>
+#endif
 #define LOG(...) ((void)0)
 #define MAKE_RESULT(m,d) ((m) | ((d)<<9))
 #define FS_PATH_NOT_FOUND MAKE_RESULT(2,1)
@@ -83,7 +87,10 @@ static void expect(Service *fs,const char *name,const char *value) {
     assert(!r.result && r.data[0]==strlen(value) && !strcmp(output,value)); f->on_close(f); free(f);
 }
 int main(int argc,char **argv) {
-    assert(argc==3); g_save_dir=argv[1]; _fmode=_O_BINARY;
+    assert(argc==3); g_save_dir=argv[1];
+#ifdef _WIN32
+    _fmode=_O_BINARY;
+#endif
     Service *account=mount_save(1,51,0x48), *common=mount_save(3,51,0x48), *temporary=mount_save(4,51,0x48);
     Service *cache=mount_save(5,51,0x48), *system=mount_save(0,51,0x48);
     Service *all[]={account,common,temporary,cache,system};
@@ -115,6 +122,7 @@ int main(int argc,char **argv) {
 
 @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native compiler required')
 class SaveDataTests(unittest.TestCase):
+    @unittest.skipUnless(WINDOWS, "Extracts platform/windows.c positional I/O (HANDLE)")
     def test_mount_cleanup_and_second_process_keep_account_files(self):
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder)
@@ -135,7 +143,7 @@ class SaveDataTests(unittest.TestCase):
             source = HARNESS.replace('/*HOST_IO*/', io).replace('/*HOST_FS*/', host).replace('/*MOUNT*/', mount)
             c, exe = out/'save.c', out/'save.exe'
             c.write_text(source, encoding='utf-8')
-            result = subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-UNDEBUG',
+            result = subprocess.run([*cflags(), '-O1', '-UNDEBUG',
                                      '-D_FILE_OFFSET_BITS=64', '-I'+str(SOURCE), str(c), '-o', str(exe)],
                                     env=compiler_env(), capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)

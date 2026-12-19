@@ -9,7 +9,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "toolchain"))
-from native import DEFAULT_COMPILER, compiler_env  # noqa: E402
+from native import DEFAULT_COMPILER, cflags, compiler_env  # noqa: E402
 
 
 def bfstm(codec=2, data=bytes(range(256)) * 8):
@@ -33,7 +33,11 @@ def bfstm(codec=2, data=bytes(range(256)) * 8):
 
 HARNESS = r'''
 #include <fcntl.h>
+#ifdef _WIN32
 #include <io.h>
+#else
+#include <unistd.h>
+#endif
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -42,17 +46,28 @@ HARNESS = r'''
 static bool g_music = true;
 bool mk8_course_music_enabled(void) { return g_music; }
 void rt_log(const char *fmt, ...) { (void)fmt; }
+#ifdef _WIN32
 ssize_t pread(int fd, void *buf, size_t n, off_t off) {
     if (_lseeki64(fd, off, SEEK_SET) < 0) return -1;
     return _read(fd, buf, (unsigned)n);
 }
+#endif
 // argv: file, rom path, music on (0/1), offset, length. Prints the served bytes as hex.
 int main(int argc, char **argv) {
     if (argc != 6) return 2;
+#ifdef _WIN32
     int fd = _open(argv[1], _O_RDONLY | _O_BINARY);
+#else
+    int fd = open(argv[1], O_RDONLY);
+#endif
     if (fd < 0) return 3;
     g_music = atoi(argv[3]);
-    uint64_t size = (uint64_t)_lseeki64(fd, 0, SEEK_END), off = strtoull(argv[4], NULL, 0), len = strtoull(argv[5], NULL, 0);
+#ifdef _WIN32
+    uint64_t size = (uint64_t)_lseeki64(fd, 0, SEEK_END);
+#else
+    uint64_t size = (uint64_t)lseek(fd, 0, SEEK_END);
+#endif
+    uint64_t off = strtoull(argv[4], NULL, 0), len = strtoull(argv[5], NULL, 0);
     uint8_t *buf = malloc(len);
     pread(fd, buf, len, off);
     static char path[512];
@@ -78,7 +93,7 @@ class CourseMusicTests(unittest.TestCase):
         harness = cls.root / "harness.c"
         harness.write_text(HARNESS)
         cls.exe = cls.root / "music.exe"
-        result = subprocess.run([DEFAULT_COMPILER, "cc", "-target", "x86_64-windows-gnu", "-O1", "-D_FILE_OFFSET_BITS=64",
+        result = subprocess.run([*cflags(), "-O1", "-D_FILE_OFFSET_BITS=64",
                                  "-I" + str(cls.root), "-I" + str(ROOT / "runtime/mk8/support"), harness,
                                  "-o", cls.exe], capture_output=True, env=compiler_env())
         if result.returncode:

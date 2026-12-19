@@ -184,7 +184,7 @@ class InfinityRuntimeTests(unittest.TestCase):
     def run_harness(self, source, *units):
         from host import DEPS
         from infinity import prepare as prepare_infinity
-        from native import DEFAULT_COMPILER, compiler_env
+        from native import DEFAULT_COMPILER, cflags, compiler_env
         from nextendo import prepare as prepare_nextendo
         from online_notice import prepare as prepare_online_notice
         from udp_icmp_reset import prepare as prepare_udp_icmp_reset
@@ -199,7 +199,7 @@ class InfinityRuntimeTests(unittest.TestCase):
             harness, exe = tmp/'test.c', tmp/'test.exe'
             harness.write_text(source, encoding='utf-8')
             subprocess.check_call([
-                str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-std=gnu11', '-O1', '-UNDEBUG',
+                *cflags(), '-std=gnu11', '-O1', '-UNDEBUG',
                 '-I'+str(DEPS/'include'), '-L'+str(DEPS/'lib'), str(harness), *(str(runtime/unit) for unit in units),
                 '-lwinpthread', '-lws2_32', '-o', str(exe)], env=compiler_env())
             subprocess.check_call([str(exe)], env={**compiler_env(), 'RECOMP_INFINITY_FRIENDS': str(tmp/'friends'),

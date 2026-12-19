@@ -8,7 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env
 
 HARNESS = r'''
 #include <assert.h>
@@ -53,7 +53,7 @@ class DesiredLanguageTests(unittest.TestCase):
             source.write_text(HARNESS.replace('HELPER', helper).replace(
                 'REPLY', am[line:am.index('\n', line)]), encoding='utf-8')
             exe = root/'desired.exe'
-            build = subprocess.run([DEFAULT_COMPILER, 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-UNDEBUG',
+            build = subprocess.run([*cflags(), '-O1', '-UNDEBUG',
                                     source, '-o', exe], env=compiler_env(), capture_output=True, text=True)
             self.assertEqual(build.returncode, 0, build.stderr)
             run = subprocess.run([exe], capture_output=True, text=True, timeout=20)

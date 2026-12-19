@@ -9,7 +9,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "toolchain"))
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env, sdl3_flags
 from host import prepare_host_sources
 
 HARNESS = r'''
@@ -23,7 +23,9 @@ const char *const g_heart_colours[N_HEART_COLOURS] = {0};
 void rt_log(const char *fmt, ...) { (void)fmt; }
 int input_pad_family(void) { return 0; }
 int main(void) {
+#ifdef _WIN32
     _fmode = _O_BINARY;  /* same file mode as the real runtime's Windows platform startup */
+#endif
     settings_load();
     printf("%.2f %d %d %d %d %d %d %d\n", g_settings.volume, g_settings.res_mode,
            g_settings.fullscreen, g_settings.show_fps, g_settings.language,
@@ -57,9 +59,9 @@ class RuntimeSettingsTests(unittest.TestCase):
             harness = folder / "main.c"
             harness.write_text(HARNESS)
             exe = folder / "settings.exe"
-            result = subprocess.run([DEFAULT_COMPILER, "cc", "-target", "x86_64-windows-gnu", "-O1",
+            result = subprocess.run([*cflags(), "-O1",
                 "-I" + str(base), "-I" + str(deps / "include"), harness, base / "settings.c",
-                base / "hle/bindings.c", deps / "lib/libSDL3.dll.a", "-o", exe],
+                base / "hle/bindings.c", *sdl3_flags(), "-o", exe],
                 capture_output=True, env=compiler_env())
             self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
             env = dict(os.environ, LARECOMP_SETTINGS=str(folder / "mk8d.ini"),
@@ -86,12 +88,15 @@ class RuntimeSettingsTests(unittest.TestCase):
             env.pop('MK8_RENHDRUM_DLL', None)
             env.pop('MK8_RENHDRUM_FAILED', None)
             self.assertIn("rumble_intensity=25\n", run({"dualsense_hd":"1"}))
-            env["MK8_RENHDRUM_DLL"] = str(folder / "renhdrum.dll")
-            for hd, level in (("1", 50), ("0", 25)):
-                self.assertIn(f"rumble_intensity={level}\n", run({"dualsense_hd": hd}))
-                saved = (folder / "mk8d.ini").read_text()
-                self.assertNotIn("rumble_intensity =", saved)
-                self.assertNotIn("controller_vibration =", saved)
+            # The higher DualSense HD default needs the verified RenHDrum download (dualsense_usb.c is Windows-only).
+            from native import WINDOWS
+            if WINDOWS:
+                env["MK8_RENHDRUM_DLL"] = str(folder / "renhdrum.dll")
+                for hd, level in (("1", 50), ("0", 25)):
+                    self.assertIn(f"rumble_intensity={level}\n", run({"dualsense_hd": hd}))
+                    saved = (folder / "mk8d.ini").read_text()
+                    self.assertNotIn("rumble_intensity =", saved)
+                    self.assertNotIn("controller_vibration =", saved)
             for values, expected in (
                 ({"dualsense_hd": "1", "rumble_intensity": "25"}, 25),
                 ({"dualsense_hd": "1", "rumble_intensity": "37"}, 37),
