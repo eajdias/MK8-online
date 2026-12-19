@@ -41,3 +41,5 @@ node_modules/
 # Root-level host build outputs (mk8drecomp, objects, logs). Kept locally as evidence
 # (docs/DLSS-IMPL.md cites their hashes); build them under local/ for normal work.
 /host-*/
+# Agent handoff records (AGENTS.md: continuity between AI agents, machine-local).
+/.ai/
