@@ -53,7 +53,9 @@ static void script_extra_poll(uint64_t frame, const char *const names[16]) {
             else if (!strcmp(name, "STICK_RIGHT")) x = 32767;
             for (int i = 0; i < 16; i++) if (!strcmp(name, names[i])) b |= 1ull << i;
         }
-        script_extra_buttons[p] = b, script_extra_lx[p] = x, script_extra_ly[p] = y;
+        script_extra_buttons[p] = b;
+        script_extra_lx[p] = x;
+        script_extra_ly[p] = y;
     }
 }
 '''
