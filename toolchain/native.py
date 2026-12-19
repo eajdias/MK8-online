@@ -57,11 +57,38 @@ def sdl3_flags():
     import shlex
     import subprocess
     env = dict(os.environ)
-    pkg = str(TOOLS / 'deps/linux/lib/pkgconfig')
+    pkg = str(TOOLS / 'linux-sdk/lib/pkgconfig')
     if env.get('PKG_CONFIG_PATH'):
         pkg += os.pathsep + env['PKG_CONFIG_PATH']
     env['PKG_CONFIG_PATH'] = pkg
     return shlex.split(subprocess.check_output(['pkg-config', '--cflags', '--libs', 'sdl3'], text=True, env=env))
+
+
+def shaderc_link():
+    """The shaderc link arguments for a native harness, on either host.
+
+    The tests passed DEPS/'lib/libshaderc_shared.dll.a', the MinGW import library that only exists on Windows. On
+    Linux shaderc is a system package, so pkg-config supplies the same link flags.
+    """
+    if WINDOWS:
+        return [str(TOOLS / 'deps/packages/ucrt64/lib/libshaderc_shared.dll.a')]
+    import shlex
+    import subprocess
+    env = dict(os.environ)
+    pkg = str(TOOLS / 'linux-sdk/lib/pkgconfig')
+    if env.get('PKG_CONFIG_PATH'):
+        pkg += os.pathsep + env['PKG_CONFIG_PATH']
+    env['PKG_CONFIG_PATH'] = pkg
+    return shlex.split(subprocess.check_output(['pkg-config', '--libs', 'shaderc'], text=True, env=env))
+
+
+def dep_include():
+    """The include directory of the pinned native dependencies (VulkanMemoryAllocator et al).
+
+    The tests passed DEPS/'include', the MinGW ucrt64 tree, which only exists on Windows. On Linux the pinned
+    dependencies are unpacked under TOOLS/'deps/linux/include'.
+    """
+    return TOOLS / 'deps/packages/ucrt64/include' if WINDOWS else TOOLS / 'deps/linux/include'
 
 
 def cflags(cpp=False):
