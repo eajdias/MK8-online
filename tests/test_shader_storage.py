@@ -8,7 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env
 
 
 @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native compiler required')
@@ -26,7 +26,7 @@ class ShaderStorageTests(unittest.TestCase):
                 body += 'void plat_sleep_until_ns(uint64_t t) { (void)t; abort(); }\n'
             source.write_text('#ifdef NDEBUG\n#error Assertions must be enabled\n#endif\n' + body, encoding='utf-8')
             exe = out/'test.exe'
-            result = subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-UNDEBUG',
+            result = subprocess.run([*cflags(), '-O1', '-UNDEBUG',
                                      '-I'+str(runtime/'nvn'), '-I'+str(runtime), '-I'+str(ROOT/'runtime/mk8/graphics'),
                                      str(source), '-o', str(exe)], env=compiler_env(), capture_output=True, text=True, timeout=120)
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -133,7 +133,11 @@ int main(void) {
 #include <assert.h>
 #include <pthread.h>
 #include <stdatomic.h>
-#include <windows.h>
+#include <time.h>
+static void nap(long ms) {
+    struct timespec d = {ms / 1000, (ms % 1000) * 1000000L};
+    nanosleep(&d, NULL);
+}
 static pthread_mutex_t *observed;
 static _Atomic int arm, paused, resume_worker, calls;
 static void publish_unlock(pthread_mutex_t *m) { pthread_mutex_unlock(m); }
@@ -141,7 +145,7 @@ static int instrumented_unlock(pthread_mutex_t *m) {
     int r = pthread_mutex_unlock(m);
     if (m == observed && atomic_exchange(&arm, 0)) {
         atomic_store(&paused, 1);
-        while (!atomic_load(&resume_worker)) Sleep(1);
+        while (!atomic_load(&resume_worker)) nap(1);
     }
     return r;
 }
@@ -160,7 +164,7 @@ int main(void) {
     pthread_cond_signal(&q->cond);
     atomic_store(&arm, 1);
     publish_unlock(&q->lock); // bypass wrapper on the publishing thread
-    while (!atomic_load(&paused)) Sleep(1);
+    while (!atomic_load(&paused)) nap(1);
     assert(atomic_load(&j.state) == JOB_RUNNING); // old code left a stealable pointer outside q->lock
     pthread_t thread; assert(!pthread_create(&thread, NULL, waiter, &j));
     atomic_store(&resume_worker, 1); pthread_join(thread, NULL);

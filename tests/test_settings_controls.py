@@ -8,7 +8,7 @@ import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'toolchain'))
-from native import DEFAULT_COMPILER,compiler_env
+from native import DEFAULT_COMPILER,cflags,compiler_env,sdl3_flags
 from host import DEPS,prepare_host_sources
 import settings_menu
 
@@ -24,7 +24,7 @@ class SettingsControlsTests(unittest.TestCase):
             menu=(runtime/'ui/menu.mm').read_text(encoding='utf-8')
             (root/'fixture_quit.inc').write_text(
                 menu[menu.index('static int mk8_quit_choice;'):menu.index('static void tab_about(void) {')],encoding='utf-8')
-            subprocess.run([str(DEFAULT_COMPILER),'c++','-std=c++17','-O1','-UNDEBUG','-I'+str(root),'-I'+str(runtime),'-I'+str(imgui),
+            subprocess.run([*cflags(cpp=True),'-std=c++17','-O1','-UNDEBUG','-I'+str(root),'-I'+str(runtime),'-I'+str(imgui),
                             ROOT/'tests/fixtures/hub_language.cpp',runtime.parent/'imgui.cpp', *(imgui/name for name in ('imgui_draw.cpp','imgui_widgets.cpp','imgui_tables.cpp')),'-o',exe],
                            env=compiler_env(),check=True)
             subprocess.run([exe,'native-content'],cwd=root,env=dict(os.environ,MK8_SETTINGS_LANGUAGE='en',
@@ -56,7 +56,7 @@ int main(int argc, char **argv) {
 }
 ''',encoding='utf-8')
             exe=root/'actions.exe'
-            subprocess.run([DEFAULT_COMPILER,'cc','-UNDEBUG','-I'+str(ROOT/'runtime/mk8/ui'),probe,
+            subprocess.run([*cflags(),'-UNDEBUG','-I'+str(ROOT/'runtime/mk8/ui'),probe,
                             ROOT/'runtime/mk8/support/launcher_bridge.c','-o',exe],check=True,env=compiler_env())
             names=['MK8_MII_MENU_SIGNAL','MK8_ROOM_MENU_SIGNAL']
             env={k:v for k,v in os.environ.items() if k not in names}
@@ -130,7 +130,7 @@ int main() {
 }
 ''',encoding='utf-8')
             exe=root/'distance.exe'
-            result=subprocess.run([DEFAULT_COMPILER,'c++','-target','x86_64-windows-gnu','-O2','-UNDEBUG',
+            result=subprocess.run([*cflags(cpp=True),'-O2','-UNDEBUG',
                                    root/'distance.cpp','-o',exe],env=compiler_env(),capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stderr)
             result=subprocess.run([exe],capture_output=True,text=True,timeout=10)
@@ -223,7 +223,9 @@ static bool mk8_gfx_enabled() { return false; }
 static void mk8_gfx_fullscreen_apply(bool,bool,bool,unsigned,unsigned) {}
 static ImGuiKey key_from_scancode(SDL_Scancode) { return ImGuiKey_None; }
 static ImGuiKey key_from_pad(int) { return ImGuiKey_None; }
+#if !defined(__GLIBC__)
 static size_t strlcpy(char *out,const char *in,size_t count) { size_t n=std::strlen(in); if(count)std::snprintf(out,count,"%s",in);return n; }
+#endif
 ''' + child + '\n' + notice + '\n' + set_open + '\n' + toggle + '\n' + predicate + '\n' + event + r'''
 static std::atomic<bool> mk8_pads_apply;
 static void input_pads_reassign() {}
@@ -302,7 +304,11 @@ int main() {
     clock_ms+=200; check_notice("Player 1 · Joy-Con (R)",1);
     clock_ms+=3200; check_notice(nullptr,0);
     for(selected_theme=0;selected_theme<5;++selected_theme) for(const char *hub : {"","0","1"}) {
+        #ifdef _WIN32
         CHECK(!_putenv_s("MK8_MENU_PROTOTYPE",hub));
+#else
+        CHECK(!setenv("MK8_MENU_PROTOTYPE",hub,1));
+#endif
         bool intercept=selected_theme==2;
         {
             // Start Race can be confirmed one tick before the F1 event arrives.
@@ -409,10 +415,10 @@ int main() {
 ''',encoding='utf-8')
             exe=root/'shortcuts.exe'
             imgui=ROOT/'upstream/smm2recomp/recomp/third_party/imgui'
-            result=subprocess.run([str(DEFAULT_COMPILER),'c++','-target','x86_64-windows-gnu','-O2',
-                '-I'+str(DEPS/'include'),'-I'+str(imgui),'-I'+str(runtime/'ui'),'-I'+str(ROOT/'tests/fixtures'),
+            result=subprocess.run([*cflags(cpp=True),'-O2',
+                '-I'+str(imgui),'-I'+str(runtime/'ui'),'-I'+str(ROOT/'tests/fixtures'),
                 *(str(imgui/name) for name in ('imgui.cpp','imgui_draw.cpp','imgui_tables.cpp','imgui_widgets.cpp')),
-                str(root/'shortcuts.cpp'),str(DEPS/'lib/libSDL3.dll.a'),'-o',str(exe)],env=compiler_env(),capture_output=True,text=True)
+                str(root/'shortcuts.cpp'),*sdl3_flags(),'-o',str(exe)],env=compiler_env(),capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stderr[-3000:])
             result=subprocess.run([str(exe)],env=dict(os.environ,PATH=str(DEPS/'bin')+os.pathsep+os.environ.get('PATH','')),
                                   capture_output=True,text=True,timeout=10)
@@ -428,9 +434,9 @@ int main() {
             (root/'settings_ui_loop.inc').write_text(source[start:source.index('\n}',loop)+2],encoding='utf-8')
             exe=root/'loop.exe'
             deps=DEPS
-            result=subprocess.run([str(DEFAULT_COMPILER),'c++','-target','x86_64-windows-gnu','-O2','-UNDEBUG',
+            result=subprocess.run([*cflags(cpp=True),'-O2','-UNDEBUG',
                 '-I'+str(root),'-I'+str(deps/'include'),'-I'+str(ROOT/'runtime/mk8/ui'),
-                str(ROOT/'tests/native_settings_event_loop.cpp'),str(deps/'lib/libSDL3.dll.a'),'-o',str(exe)],
+                str(ROOT/'tests/native_settings_event_loop.cpp'),*sdl3_flags(),'-o',str(exe)],
                 env=compiler_env(),capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stderr[-3000:])
             result=subprocess.run([str(exe)],env=dict(os.environ,PATH=str(deps/'bin')+os.pathsep+os.environ.get('PATH','')),
@@ -534,9 +540,9 @@ int main() {
 }
 ''',encoding='utf-8')
             exe=root/'test.exe'
-            build=subprocess.run([str(DEFAULT_COMPILER),'c++','-target','x86_64-windows-gnu','-O2','-UNDEBUG',
-                '-I'+str(DEPS/'include'),'-I'+str(ROOT/'runtime/mk8/ui'),
-                str(root/'test.cpp'),str(DEPS/'lib/libSDL3.dll.a'),
+            build=subprocess.run([*cflags(cpp=True),'-O2','-UNDEBUG',
+                '-I'+str(ROOT/'runtime/mk8/ui'),
+                str(root/'test.cpp'),*sdl3_flags(),
                 '-o',str(exe)],env=compiler_env(),capture_output=True,text=True)
             self.assertEqual(build.returncode,0,build.stderr[-3000:])
             env=dict(os.environ,PATH=str(DEPS/'bin')+os.pathsep+os.environ.get('PATH',''))

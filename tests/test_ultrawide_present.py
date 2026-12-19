@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env
 
 
 HARNESS = r'''
@@ -21,7 +21,11 @@ HARNESS = r'''
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <windows.h>
+#include <time.h>
+static void nap(long ms) {
+    struct timespec d = {ms / 1000, (ms % 1000) * 1000000L};
+    nanosleep(&d, NULL);
+}
 #include "nvn/nvn.h"
 #include "nvn/output_scale.h"
 #include "settings.h"
@@ -92,7 +96,7 @@ void backend_present(NvnTexture *t) {
     assert(pthread_mutex_trylock(&g_present_mx)==EBUSY);
     if (!t->debug_id) {
         atomic_store(&entered, true);
-        while (!atomic_load(&gate)) Sleep(1);
+        while (!atomic_load(&gate)) nap(1);
     }
     const double decisions[]={21.0/9.0,16.0/9.0,0,16.0/9.0,32.0/9.0};
     assert(t->debug_id<5 && latched==decisions[t->debug_id]);
@@ -143,7 +147,7 @@ int main(int argc, char **argv) {
     after_wait_aspect=ASPECT_ORIGINAL;
     atomic_store(&gate,!mk8_async_on());
     test_present(&window,0,21.0/9.0,32.0/9.0);  // pacing changes the next producer decision before presentation
-    while (!atomic_load(&entered)) Sleep(1);
+    while (!atomic_load(&entered)) nap(1);
     test_present(&window,1,16.0/9.0,32.0/9.0);
     test_present(&window,2,0,16.0/9.0);
     atomic_store(&pending,32.0/9.0); atomic_store(&gate,true);
@@ -190,7 +194,7 @@ class UltrawidePresentTests(unittest.TestCase):
             source = out/'present.c'
             source.write_text(HARNESS.replace('@@QUEUE@@', queue).replace('@@PRESENT@@', present), encoding='utf-8')
             exe = out/'present.exe'
-            build = subprocess.run([DEFAULT_COMPILER, 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-UNDEBUG',
+            build = subprocess.run([*cflags(), '-O1', '-UNDEBUG',
                                     '-I'+str(runtime), '-I'+str(runtime/'nvn'), '-I'+str(DEPS/'include'), source,
                                     runtime/'nvn/output_scale.c', '-o', exe], env=compiler_env(), capture_output=True,
                                    text=True, timeout=120)

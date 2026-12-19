@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import DEPS,prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env, sdl3_flags
 
 
 @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native compiler required')
@@ -84,7 +84,7 @@ int main(void) {
 }
 ''', encoding='utf-8')
             exe = root/'rescan.exe'
-            result = subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu',
+            result = subprocess.run([*cflags(),
                                      '-O1', '-UNDEBUG', str(root/'rescan.c'), '-o', str(exe)],
                                     env=compiler_env(), capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr[-3000:])
@@ -173,10 +173,10 @@ int main(void) {
 }
 ''', encoding='utf-8')
             exe = root/'test.exe'
-            result = subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2', '-UNDEBUG',
+            result = subprocess.run([*cflags(), '-O2', '-UNDEBUG',
                 '-I'+str(runtime), '-I'+str(deps/'include'), str(root/'test.c'),
                 str(ROOT/'runtime/mk8/support/joycon_modes.c'),
-                str(deps/'lib/libSDL3.dll.a'), '-o', str(exe)], env=compiler_env(), capture_output=True, text=True)
+                *sdl3_flags(), '-o', str(exe)], env=compiler_env(), capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr[-3000:])
             env = dict(os.environ, PATH=str(deps/'bin')+os.pathsep+os.environ.get('PATH',''))
             for blocked in ('0','1'):

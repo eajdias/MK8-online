@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "toolchain"))
 import dlc
 import import_dlc
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, WINDOWS, cflags, compiler_env
 from test_import_mk8 import package
 
 
@@ -484,6 +484,7 @@ class DlcImportTests(unittest.TestCase):
 
 
 @unittest.skipUnless(DEFAULT_COMPILER.is_file(), "Compilador nativo necessário")
+@unittest.skipUnless(WINDOWS, "Reserves guest memory with VirtualAlloc/VirtualFree")
 class DlcRuntimeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -494,7 +495,7 @@ class DlcRuntimeTests(unittest.TestCase):
         harness.write_text(HARNESS)
         cls.exe = cls.root / "dlc-test.exe"
         base = ROOT / "upstream/smm2recomp/recomp"
-        result = subprocess.run([DEFAULT_COMPILER, "cc", "-target", "x86_64-windows-gnu", "-O1",
+        result = subprocess.run([*cflags(), "-O1",
                                  '-DMBEDTLS_USER_CONFIG_FILE="mbedtls_user_config.h"',
                                  "-I" + str(base / "runtime"), "-I" + str(base / "runtime/net"),
                                  "-I" + str(base / "third_party/mbedtls/include"),

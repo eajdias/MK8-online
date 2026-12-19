@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT/'upstream/smm2recomp/recomp'
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, WINDOWS, compiler_env
 
 
 PREFIX = r'''
@@ -1157,6 +1157,7 @@ int main(void) {
 
 
 @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native compiler required')
+@unittest.skipUnless(WINDOWS, 'Links the MinGW libSDL3 import library and runs a .exe')
 class ControllerRumbleTests(unittest.TestCase):
     def test_hid_values_reach_independent_virtual_pads_and_stop(self):
         with tempfile.TemporaryDirectory() as folder:

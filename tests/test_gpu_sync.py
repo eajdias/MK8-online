@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER
+from native import DEFAULT_COMPILER, cflags
 import gpu_sync
 
 
@@ -55,7 +55,7 @@ int main(int argc, char **argv) {
 ''', encoding='utf-8')
             exe = out/'display.exe'
             env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache'))
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2', str(source), '-o', str(exe)],
+            subprocess.run([*cflags(), '-O2', str(source), '-o', str(exe)],
                            env=env, check=True)
             clean = {k: v for k, v in os.environ.items() if k != 'RECOMP_NO_DISPLAY_PACE'}
             subprocess.run([str(exe)], env=clean, check=True, timeout=30)
@@ -77,14 +77,18 @@ int main(int argc, char **argv) {
 #include <stdint.h>
 #include <stdio.h>
 #include <time.h>
-#include <windows.h>
+#include <time.h>
+static void nap(long ms) {
+    struct timespec d = {ms / 1000, (ms % 1000) * 1000000L};
+    nanosleep(&d, NULL);
+}
 #define LOG(...) printf(__VA_ARGS__)
 #define MK8FL_NOTE() do {} while (0)  /* (flush_causes.py: the call site of a flush, off here) */
 static pthread_mutex_t seq_lock = PTHREAD_MUTEX_INITIALIZER;
 static uint64_t submit_seq;
 static __thread const char *wait_why;
 static volatile uint64_t gpu_done, waited_for, flushes;
-static uint64_t plat_now_ns(void) { return (uint64_t)GetTickCount64() * 1000000ull; }
+static uint64_t plat_now_ns(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec; }
 static void vk_wait_seq(uint64_t seq) { waited_for = seq; if (gpu_done < seq) gpu_done = seq; }
 static void submit(void) {  /* the adapted submission tail */
     pthread_mutex_lock(&seq_lock);
@@ -103,7 +107,7 @@ static void begin(void) {
 static volatile int recorder_submitted;
 static void *recorder(void *arg) {
     (void)arg;
-    Sleep(300);  /* still recording while the other thread waits */
+    nap(300);  /* still recording while the other thread waits */
     recorder_submitted = 1;
     submit();
     return NULL;
@@ -118,7 +122,7 @@ int main(void) {
     if (waited_for != 3 || flushes) return 1;
     pthread_t t;
     pthread_create(&t, NULL, record_then_submit, NULL);
-    while (!mk8_seq_recording) Sleep(1);
+    while (!mk8_seq_recording) nap(1);
     renderer_wait_seq(5);
     if (!recorder_submitted || waited_for != 5 || flushes) return 2;
     pthread_join(t, NULL);
@@ -134,7 +138,7 @@ int main(void) {
                               + wait + checks, encoding='utf-8')
             exe = out/'sync.exe'
             env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache'))
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2', str(source), '-o', str(exe)],
+            subprocess.run([*cflags(), '-O2', str(source), '-o', str(exe)],
                            env=env, check=True)
             subprocess.run([str(exe)], check=True, timeout=30)
 
@@ -172,7 +176,7 @@ int main(int argc, char **argv) {
             source.write_text(fixture + pacing.replace('extern __thread uint64_t g_blocked_ns;', '') + checks, encoding='utf-8')
             exe = out/'pace.exe'
             env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache'))
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2', str(source), '-o', str(exe)],
+            subprocess.run([*cflags(), '-O2', str(source), '-o', str(exe)],
                            env=env, check=True)
             run_env = {k: v for k, v in os.environ.items() if k != 'LARECOMP_PACE'}
             subprocess.run([str(exe)], check=True, timeout=30, env=run_env)

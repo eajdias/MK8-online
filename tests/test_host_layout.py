@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, WINDOWS, cflags, compiler_env
 
 
 @unittest.skipUnless(DEFAULT_COMPILER.is_file(), 'Native compiler required')
@@ -29,27 +29,34 @@ class HostLayoutTests(unittest.TestCase):
 #include <stdio.h>
 #include <string.h>
 #include <assert.h>
+#ifdef _WIN32
+#define set_env(k, v) _putenv_s((k), (v))
+#else
+#define set_env(k, v) setenv((k), (v), 1)
+#endif
 ''' + reader + r'''
 int main(int argc,char **argv) {
     assert(argc==2);
-    _putenv_s("MK8_FONT_MODE","console"); _putenv_s("MK8_FONT_DIR",argv[1]);
+    set_env("MK8_FONT_MODE","console"); set_env("MK8_FONT_DIR",argv[1]);
     size_t n=0; uint8_t *p=read_file("fonts/test.ttf",&n);
     assert(p && n==20 && !memcmp(p,"private-font-fixture",20)); free(p);
+#ifdef _WIN32
     char extended[4096]; snprintf(extended,sizeof extended,"\\\\?\\%s",argv[1]);
-    _putenv_s("MK8_FONT_DIR",extended);
+    set_env("MK8_FONT_DIR",extended);
     p=read_file("fonts/test.ttf",&n); assert(p && n==20); free(p);
-    _putenv_s("MK8_FONT_MODE","system");
+#endif
+    set_env("MK8_FONT_MODE","system");
     assert(!read_file("fonts/test.ttf",&n));
     char absolute[4096]; snprintf(absolute,sizeof absolute,"%s/test.ttf",argv[1]);
     p=read_file(absolute,&n); assert(p && n==20); free(p); // explicit override preserved
     char huge[5000]; memset(huge,'a',4999);huge[4999]=0;
-    _putenv_s("MK8_FONT_MODE","console"); _putenv_s("MK8_FONT_DIR",huge);
+    set_env("MK8_FONT_MODE","console"); set_env("MK8_FONT_DIR",huge);
     assert(!read_file("fonts/test.ttf",&n));
 }
 ''', encoding='utf-8')
             exe=output/'font-path.exe'
             env=dict(os.environ,ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache'))
-            subprocess.run([str(DEFAULT_COMPILER),'cc','-target','x86_64-windows-gnu','-O2','-UNDEBUG',str(program),'-o',str(exe)],env=env,check=True)
+            subprocess.run([*cflags(),'-O2','-UNDEBUG',str(program),'-o',str(exe)],env=env,check=True)
             subprocess.run([str(exe),str(output)],check=True,timeout=30)
 
     def test_shared_font_preference_and_linux_missing_font_message(self):
@@ -125,10 +132,11 @@ int main(void) {
 ''', encoding='utf-8')
             exe = output/'font-preference.exe'
             env = compiler_env()
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2', '-UNDEBUG',
+            subprocess.run([*cflags(), '-O2', '-UNDEBUG',
                             str(program), '-o', str(exe)], env=env, check=True)
             subprocess.run([str(exe)], check=True, timeout=30)
 
+    @unittest.skipUnless(WINDOWS, "Windows API and path semantics")
     def test_windows_thread_name_notification_is_continuable(self):
         with tempfile.TemporaryDirectory() as folder:
             output = Path(folder)
@@ -173,13 +181,14 @@ int main(int argc, char **argv) {
 ''', encoding='utf-8')
             exe = output/'thread-name.exe'
             env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache'))
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2', '-UNDEBUG',
+            subprocess.run([*cflags(), '-O2', '-UNDEBUG',
                             str(program), '-o', str(exe)], env=env, check=True)
             subprocess.run([str(exe)], check=True, timeout=20)
             for mode, expected in [('terminal', 0), ('noncontinuable', 37), ('malformed', 37), ('fault', 37)]:
                 with self.subTest(mode=mode):
                     self.assertEqual(subprocess.run([str(exe), mode], timeout=20).returncode, expected)
 
+    @unittest.skipUnless(WINDOWS, "Windows API and path semantics")
     def test_map_memory_backs_destination_before_copying(self):
         with tempfile.TemporaryDirectory() as folder:
             output = Path(folder)
@@ -221,7 +230,7 @@ int main(void) {
 ''', encoding='utf-8')
             exe = output/'map.exe'
             env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache'))
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2', '-UNDEBUG',
+            subprocess.run([*cflags(), '-O2', '-UNDEBUG',
                             str(program), '-o', str(exe)], env=env, check=True)
             subprocess.run([str(exe)], check=True, timeout=20)
 
@@ -247,7 +256,7 @@ int main(void) {
 ''', encoding='utf-8')
             exe = output/'movie.exe'
             env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache'))
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2', '-UNDEBUG', '-I'+str(ROOT/'runtime/mk8'), str(program), '-o', str(exe)], env=env, check=True)
+            subprocess.run([*cflags(), '-O2', '-UNDEBUG', '-I'+str(ROOT/'runtime/mk8'), str(program), '-o', str(exe)], env=env, check=True)
             subprocess.run([str(exe)], check=True)
 
     def test_plural_touch_returns_one_sample_with_capacity(self):
@@ -275,7 +284,7 @@ int main(void){
 ''', encoding='utf-8')
             exe = output/'touch.exe'
             env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache'))
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2', '-UNDEBUG', '-I'+str(ROOT/'runtime/mk8'), str(program), '-o', str(exe)], env=env, check=True)
+            subprocess.run([*cflags(), '-O2', '-UNDEBUG', '-I'+str(ROOT/'runtime/mk8'), str(program), '-o', str(exe)], env=env, check=True)
             subprocess.run([str(exe)], check=True)
 
     def test_shared_font_abi_capacity_and_bounds(self):
@@ -318,7 +327,7 @@ int main(void) {
 ''', encoding='utf-8')
             exe = output/'fonts.exe'
             env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache'))
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2', '-UNDEBUG', '-I'+str(ROOT/'runtime/mk8'), str(program), '-o', str(exe)], env=env, check=True)
+            subprocess.run([*cflags(), '-O2', '-UNDEBUG', '-I'+str(ROOT/'runtime/mk8'), str(program), '-o', str(exe)], env=env, check=True)
             subprocess.run([str(exe)], check=True)
 
     def test_audio_render_info_revision_and_bounds(self):
@@ -349,7 +358,7 @@ int main(void) {
 ''', encoding='utf-8')
             exe = output/'audio-layout.exe'
             env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache'))
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2', '-UNDEBUG', str(program), '-o', str(exe)], env=env, check=True)
+            subprocess.run([*cflags(), '-O2', '-UNDEBUG', str(program), '-o', str(exe)], env=env, check=True)
             subprocess.run([str(exe)], check=True)
 
     def test_no_mii_mode_requires_explicit_opt_in(self):
@@ -375,7 +384,7 @@ int main(void) {
 ''', encoding='utf-8')
             exe = output/'no-mii-test.exe'
             env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache'))
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2', '-UNDEBUG', '-I'+str(ROOT/'upstream/smm2recomp/recomp/runtime'), '-I'+str(ROOT/'runtime/mk8'), str(program), '-o', str(exe)], env=env, check=True)
+            subprocess.run([*cflags(), '-O2', '-UNDEBUG', '-I'+str(ROOT/'upstream/smm2recomp/recomp/runtime'), '-I'+str(ROOT/'runtime/mk8'), str(program), '-o', str(exe)], env=env, check=True)
             env.pop('MK8_EXPERIMENTAL_NO_MII', None)
             env.pop('MK8_TRACE_MII_CONSUMERS', None)
             self.assertEqual(subprocess.run([str(exe)], env=env).returncode, 0)
@@ -406,7 +415,7 @@ int main(void) {
 ''', encoding='utf-8')
             exe = output/'layout.exe'
             env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache'))
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2', '-UNDEBUG', '-I'+str(runtime), str(program), '-o', str(exe)], env=env, check=True)
+            subprocess.run([*cflags(), '-O2', '-UNDEBUG', '-I'+str(runtime), str(program), '-o', str(exe)], env=env, check=True)
             subprocess.run([str(exe)], check=True)
 
     def test_vi_fit_layer_and_reject_unsupported_mode(self):
@@ -426,7 +435,7 @@ int main(int argc, char **argv) {
 ''', encoding='utf-8')
             exe = output/'vi-test.exe'
             env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache'))
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2', '-UNDEBUG', '-I'+str(source), '-I'+str(ROOT/'runtime/mk8'), str(program), '-o', str(exe)], env=env, check=True)
+            subprocess.run([*cflags(), '-O2', '-UNDEBUG', '-I'+str(source), '-I'+str(ROOT/'runtime/mk8'), str(program), '-o', str(exe)], env=env, check=True)
             subprocess.run([str(exe)], check=True)
             failed = subprocess.run([str(exe), 'unsupported'], capture_output=True)
             self.assertEqual(failed.returncode, 87)
@@ -451,7 +460,7 @@ int main(void) {
 ''', encoding='utf-8')
             exe = output/'languages.exe'
             env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache'))
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2', '-UNDEBUG', '-I'+str(runtime), str(program), '-o', str(exe)], env=env, check=True)
+            subprocess.run([*cflags(), '-O2', '-UNDEBUG', '-I'+str(runtime), str(program), '-o', str(exe)], env=env, check=True)
             subprocess.run([str(exe)], check=True)
 
     def test_ipc_payload_alignment_and_serialized_bytes(self):
@@ -472,7 +481,7 @@ int main(void) {
 ''', encoding='utf-8')
             exe = output/'ipc-test.exe'
             env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache'))
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2', '-UNDEBUG', '-I'+str(runtime), str(program), '-o', str(exe)], env=env, check=True)
+            subprocess.run([*cflags(), '-O2', '-UNDEBUG', '-I'+str(runtime), str(program), '-o', str(exe)], env=env, check=True)
             subprocess.run([str(exe)], check=True)
 
 

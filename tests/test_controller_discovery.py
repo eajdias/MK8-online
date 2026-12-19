@@ -8,7 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env, sdl3_flags
 
 HARNESS = r'''
 #include <stdbool.h>
@@ -69,8 +69,8 @@ class ControllerDiscoveryTests(unittest.TestCase):
             (out / 'discovery.inc').write_text(text[start:end], encoding='utf-8')
             (out / 'test.c').write_text(HARNESS, encoding='utf-8')
             exe = out / 'test.exe'
-            result = subprocess.run([DEFAULT_COMPILER, 'cc', '-target', 'x86_64-windows-gnu',
-                                     '-O1', '-UNDEBUG', out / 'test.c', '-o', exe],
+            result = subprocess.run([*cflags(),
+                                     '-O1', '-UNDEBUG', out / 'test.c', *sdl3_flags(), '-o', exe],
                                     capture_output=True, text=True, env=compiler_env())
             self.assertEqual(result.returncode, 0, result.stderr)
             run = subprocess.run([exe], capture_output=True, text=True, timeout=30)

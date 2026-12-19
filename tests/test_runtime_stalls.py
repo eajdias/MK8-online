@@ -8,7 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env
 import ipc_core_release
 import pipeline_cache_save
 import save_file_close
@@ -21,7 +21,11 @@ HARNESS = r'''
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <windows.h>
+#include <time.h>
+static void nap(long ms) {
+    struct timespec d = {ms / 1000, (ms % 1000) * 1000000L};
+    nanosleep(&d, NULL);
+}
 #define S 1000000000ull
 static _Atomic uint64_t now, sleeps;
 static uint64_t saves[16];
@@ -30,7 +34,7 @@ uint64_t plat_now_ns(void) { return atomic_load(&now); }
 void mk8_pipeline_built(void);
 void plat_sleep_until_ns(uint64_t t) {
     // A fake clock: every poll is 5 s later. Pipelines are built at 100 s and every 5 s from 200 s to 300 s.
-    if (atomic_load(&sleeps) >= 90) for (;;) Sleep(1000);
+    if (atomic_load(&sleeps) >= 90) for (;;) nap(1000);
     atomic_store(&now, t);
     if (!getenv("FAIL_FIRST_SAVE") && (t == 100 * S || (t >= 200 * S && t <= 300 * S))) mk8_pipeline_built();
     atomic_fetch_add(&sleeps, 1);
@@ -46,7 +50,7 @@ int main(void) {
     mk8_pipeline_built();  // (one pipeline at 0 s, before the thread starts)
     mk8_pipeline_saver_start();
     mk8_pipeline_saver_start();  // (a second start does nothing)
-    while (atomic_load(&sleeps) < 90) Sleep(1);
+    while (atomic_load(&sleeps) < 90) nap(1);
     for (int i = 0; i < atomic_load(&nsaves); i++) printf("%llu ", (unsigned long long)saves[i]);
     printf("\n");
     return 0;
@@ -232,7 +236,7 @@ class RuntimeStallTests(unittest.TestCase):
             runtime = prepare_host_sources(ROOT/'upstream/smm2recomp/recomp', out/'host')
             (out/'harness.c').write_text(HARNESS, encoding='utf-8')
             exe = out/'saver.exe'
-            subprocess.run([DEFAULT_COMPILER, 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-I' + str(runtime),
+            subprocess.run([*cflags(), '-O1', '-I' + str(runtime),
                             out/'harness.c', ROOT/'runtime/mk8/graphics/pipeline_saver.c', '-o', exe],
                            check=True, capture_output=True, env=compiler_env())
             result = subprocess.run([exe], capture_output=True, text=True, timeout=60)
@@ -252,7 +256,7 @@ class RuntimeStallTests(unittest.TestCase):
             out = Path(folder)
             (out/'retire.c').write_text(RETIRE, encoding='utf-8')
             exe = out/'retire.exe'
-            subprocess.run([DEFAULT_COMPILER, 'cc', '-target', 'x86_64-windows-gnu', '-O1',
+            subprocess.run([*cflags(), '-O1',
                             '-I' + str(ROOT/'runtime/mk8/graphics'), out/'retire.c', '-o', exe],
                            check=True, capture_output=True, env=compiler_env())
             result = subprocess.run([exe], capture_output=True, text=True, timeout=60)
@@ -267,7 +271,7 @@ class RuntimeStallTests(unittest.TestCase):
             runtime = prepare_host_sources(ROOT/'upstream/smm2recomp/recomp', out/'host')
             (out/'amiibo.c').write_text(AMIIBO, encoding='utf-8')
             exe = out/'amiibo.exe'
-            built = subprocess.run([DEFAULT_COMPILER, 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-I' + str(runtime),
+            built = subprocess.run([*cflags(), '-O1', '-I' + str(runtime),
                                     '-I' + str(ROOT/'runtime/mk8/services'), out/'amiibo.c', '-o', exe],
                                    capture_output=True, text=True, env=compiler_env())
             self.assertEqual(built.returncode, 0, built.stderr[-3000:])

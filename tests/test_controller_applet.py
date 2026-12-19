@@ -11,7 +11,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import prepare_host_sources
-from native import DEFAULT_COMPILER, compiler_env
+from native import DEFAULT_COMPILER, cflags, compiler_env
 import controller_applet
 
 HARNESS = r'''
@@ -70,7 +70,7 @@ class ControllerAppletTests(unittest.TestCase):
             harness = out/'harness.c'
             harness.write_text(HARNESS.replace('/*QUEUE*/', queue), encoding='utf-8')
             exe = out/'harness.exe'
-            subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-Wno-unused-variable',
+            subprocess.run([*cflags(), '-O1', '-Wno-unused-variable',
                             '-Wno-unused-function', str(harness), '-o', str(exe)], env=compiler_env(), check=True,
                            capture_output=True)
             result = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60)
@@ -130,7 +130,7 @@ int main(void) {
             source = out/'support.c'
             source.write_text(harness.replace('/*BODY*/', body + '\n'), encoding='utf-8')
             exe = out/'support.exe'
-            built = subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1',
+            built = subprocess.run([*cflags(), '-O1',
                             str(source), '-o', str(exe)], env=compiler_env(), capture_output=True, text=True)
             self.assertEqual(built.returncode, 0, built.stderr)
             result = subprocess.run([str(exe)], capture_output=True, text=True, timeout=30)

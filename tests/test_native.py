@@ -50,13 +50,13 @@ int main(void) {
 }
 ''', encoding='utf-8')
             exe = root/'native-test.exe'
-            subprocess.run([str(native.DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-mcpu=x86_64_v2',
+            subprocess.run([*native.cflags(),
                             '-I'+str(source/'runtime'), str(harness), result['archive'], '-o', str(exe)], check=True)
             executed = subprocess.run([str(exe)], check=True, capture_output=True, text=True)
             self.assertEqual(executed.stdout.count('native return 42'), 7)
             # Compile the real loader and dispatch too, rather than validating only generated text.
             for relative in ['loader.c', 'dispatch.c', 'gamelib.c', 'gamebuild.c']:
-                subprocess.run([str(native.DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-mcpu=x86_64_v2',
+                subprocess.run([*native.cflags(),
                                 '-O1', '-D_FILE_OFFSET_BITS=64', '-I'+str(source/'runtime'), '-c',
                                 str(source/'runtime'/relative), '-o', str(root/(relative+'.o'))], check=True)
 

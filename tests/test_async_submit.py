@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER
+from native import DEFAULT_COMPILER, cflags
 import async_submit
 
 
@@ -32,7 +32,11 @@ class AsyncSubmitTests(unittest.TestCase):
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <windows.h>
+#include <time.h>
+static void nap(long ms) {
+    struct timespec d = {ms / 1000, (ms % 1000) * 1000000L};
+    nanosleep(&d, NULL);
+}
 #include "nvn/nvn.h"
 void rt_log(const char *fmt, ...) { (void)fmt; }
 void rt_fatal_trace(void) { abort(); }
@@ -40,17 +44,17 @@ static NvnSync syncs[4];
 static NvnSync *sync_of(uint64_t guest) { return &syncs[guest - 1]; }
 static char order[64];
 static int norder;
-static volatile LONG gate = 1;  /* the translator stalls in a present while 0 */
+static volatile int gate = 1;  /* the translator stalls in a present while 0 */
 static uint64_t seq;
 static unsigned releases;
-static DWORD main_thread;
+static pthread_t main_thread;
 static NvnTexture *read_texture;
 static unsigned read_refs;
 void mk8_texture_readback(NvnTexture *t, const NvnTextureView *view, const int32_t *region,
                           uint64_t destination, int64_t row, int64_t image) {
     const char *enabled = getenv("MK8_ASYNC_SUBMIT");
     bool async = !enabled || atoi(enabled) != 0;
-    if ((GetCurrentThreadId() != main_thread) != async || t != read_texture || read_refs != (unsigned)async ||
+    if ((!pthread_equal(pthread_self(), main_thread)) != async || t != read_texture || read_refs != (unsigned)async ||
         !view || !region || row != 24 || image != 72) abort();
     *(uint32_t *)(uintptr_t)destination = 0x1234;
     order[norder++] = 'T';
@@ -72,7 +76,7 @@ void mk8_texture_release(NvnTexture *t) { if (t) { if (t != read_texture || !rea
 void renderer_prefetch_verify(void) {}
 uint64_t renderer_fence_seq(void) { return seq; }
 void renderer_submit(void) {}
-static void mk8_present_now(NvnTexture *t, double ultrawide) { (void)t; (void)ultrawide; while (!gate) Sleep(1); order[norder++] = 'P'; }
+static void mk8_present_now(NvnTexture *t, double ultrawide) { (void)t; (void)ultrawide; while (!gate) nap(1); order[norder++] = 'P'; }
 ''' + queue + readback + r'''
 static _Alignas(8) uint8_t list_a[1024], list_b[1024], list_c[1024];
 static uint8_t *put(uint8_t *p, uint32_t op, uint64_t x0, uint64_t x1, uint64_t tag) {
@@ -82,7 +86,7 @@ static uint8_t *put(uint8_t *p, uint32_t op, uint64_t x0, uint64_t x1, uint64_t 
     return p + r->size;
 }
 int main(int argc, char **argv) {
-    main_thread = GetCurrentThreadId();
+    main_thread = pthread_self();
     uint32_t pixels = 0;
     NvnTexture texture = {0}; read_texture = &texture;
     NvnTextureView view = {0};
@@ -122,7 +126,7 @@ int main(int argc, char **argv) {
     NvnSync *s3 = &syncs[2];
     mk8_q_put(fe, &s3, 1);
     if (syncs[2].mk8_ticket != 5 || mk8_q_presents != 1) return 4;
-    Sleep(30);
+    nap(30);
     if (norder != 0 || mk8_q_done != 0 || releases) return 5;  /* retirement cannot pass older commands */
     gate = 1;
     mk8_q_wait(syncs[2].mk8_ticket);
@@ -137,7 +141,7 @@ int main(int argc, char **argv) {
             env.pop('MK8_ASYNC_SUBMIT', None)
             env.pop('MK8_KEEP_POOL_TEXTURES', None)
             env.pop('MK8_RELEASE_POOL_TEXTURES', None)
-            build = subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O2', '-DFATAL(...)=abort()',
+            build = subprocess.run([*cflags(), '-O2', '-DFATAL(...)=abort()',
                                     '-I'+str(runtime), '-I'+str(runtime/'nvn'), '-I'+str(DEPS/'include'), str(source), '-o', str(exe)],
                                    env=env, capture_output=True, text=True)
             self.assertEqual(build.returncode, 0, build.stderr[-3000:])

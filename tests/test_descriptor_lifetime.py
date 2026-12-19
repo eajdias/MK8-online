@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'toolchain'))
 from host import DEPS, prepare_host_sources
-from native import DEFAULT_COMPILER
+from native import DEFAULT_COMPILER, cflags
 
 
 def between(text, start, end):
@@ -44,7 +44,11 @@ class DescriptorLifetimeTests(unittest.TestCase):
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
-#include <windows.h>
+#include <time.h>
+static void nap(long ms) {
+    struct timespec d = {ms / 1000, (ms % 1000) * 1000000L};
+    nanosleep(&d, NULL);
+}
 #include "nvn/nvn.h"
 #undef NVN
 #define NVN(name) void name(Cpu *c)
@@ -73,7 +77,7 @@ static NvnSync test_sync;
 static NvnSync *sync_of(uint64_t guest) { (void)guest; return &test_sync; }
 static void mk8_present_now(NvnTexture *t, double ultrawide) {
     (void)t; (void)ultrawide; translator = pthread_self(); atomic_store(&entered, true);
-    while (!atomic_load(&gate)) Sleep(1);
+    while (!atomic_load(&gate)) nap(1);
 }
 int mk8_textures_release_range(uint64_t lo, uint64_t hi, uint64_t *bytes) {
     (void)lo; (void)hi; *bytes = 0; return 0;
@@ -216,7 +220,7 @@ static void queued(void) {
     NvnTexture *t = texture(); reg(guest, 5, t); mk8_texture_release(t);
     CmdRec *r = record_pool(p);
     Mk8QItem *pr = calloc(1, sizeof *pr); pr->kind = MK8_Q_PRESENT; mk8_q_put(pr, NULL, 0);
-    while (!atomic_load(&entered)) Sleep(1);
+    while (!atomic_load(&entered)) nap(1);
     uint64_t h = (uintptr_t)r; assert(mk8_async_submit(1, &h));
     finalize(guest, false);
     assert(p->mk8_pool_refs == 1 && !destroyed); // finalized while submission is queued
@@ -245,7 +249,7 @@ static void present_queue(void) {
     NvnTexture *t = texture();
     Mk8QItem *pr = calloc(1, sizeof *pr); pr->kind = MK8_Q_PRESENT; pr->tex = t;
     mk8_q_put(pr, NULL, 0);
-    while (!atomic_load(&entered)) Sleep(1);
+    while (!atomic_load(&entered)) nap(1);
     mk8_texture_release(t); assert(t->mk8_refs == 1 && !destroyed);
     atomic_store(&require_translator, true); atomic_store(&gate, true); mk8_q_drain();
     assert(destroyed == 1);
@@ -289,7 +293,7 @@ int main(int argc, char **argv) {
         cls.env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT/'local/native-tools/cache'))
         cls.env.pop('MK8_ASYNC_SUBMIT', None)
         cls.env.pop('MK8_TEXPOOL_CUBE_HISTORY', None)
-        result = subprocess.run([str(DEFAULT_COMPILER), 'cc', '-target', 'x86_64-windows-gnu', '-O1', '-UNDEBUG',
+        result = subprocess.run([*cflags(), '-O1', '-UNDEBUG',
                                  '-I'+str(cls.runtime), '-I'+str(DEPS/'include'), str(source), '-o', str(cls.exe)],
                                 env=cls.env, capture_output=True, text=True, timeout=300)
         if result.returncode:
